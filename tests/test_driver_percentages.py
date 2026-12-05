@@ -92,17 +92,12 @@ class DriverPercentageTests(unittest.TestCase):
 
         brief_text = build_percentage_text_output(rows, include_details=False)
         self.assertIn("★ نتائج المندوبين من 100% ★", brief_text)
-        self.assertIn("90% (18 / 20)", brief_text)
-        self.assertNotIn("الراجع:", brief_text)
+        self.assertIn("النسبة 90% (18 / 20)", brief_text)
+        self.assertNotIn("الراجع (", brief_text)
 
-        detailed_text = build_percentage_text_output(
-            rows,
-            include_details=True,
-            active_statuses=(STATUS_DELIVERED, STATUS_RETURNED, STATUS_DEFERRED),
-        )
-        self.assertIn("نسبة التسليم: 90% (18 / 20)", detailed_text)
-        self.assertIn("الراجع: 2", detailed_text)
-        self.assertNotIn("قيد التوصيل:", detailed_text)
+        detailed_text = build_percentage_text_output(rows)
+        self.assertIn("أحمد علي\nتم التسليم (18)\nجاري التوصيل (0)\nالمؤجل (0)\nالراجع (2)\nالنسبة 90%", detailed_text)
+        self.assertIn("سجاد كريم\nتم التسليم (10)\nجاري التوصيل (0)\nالمؤجل (0)\nالراجع (0)\nالنسبة 100%", detailed_text)
 
     def test_dataframe_structure_and_empty_case(self):
         rows = build_driver_percentage_rows(self.all_processed)

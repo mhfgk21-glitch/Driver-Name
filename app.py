@@ -3621,9 +3621,13 @@ def render_accounting_page():
                     )
                     pdf_single = accounting_pdf_bytes(
                         summary,
+                        # pyrefly: ignore[unexpected-keyword]
                         mode="single",
+                        # pyrefly: ignore[unexpected-keyword]
                         driver_filter=selected_driver,
+                        # pyrefly: ignore[unexpected-keyword]
                         report_date=rpt_date,
+                        # pyrefly: ignore[unexpected-keyword]
                         company_name=company_name,
                     )
                     if pdf_single:
@@ -3644,8 +3648,11 @@ def render_accounting_page():
                     st.caption("جميع المندوبين في جدول واحد مع الإجمالي")
                     pdf_all = accounting_pdf_bytes(
                         summary,
+                        # pyrefly: ignore[unexpected-keyword]
                         mode="all_one_page",
+                        # pyrefly: ignore[unexpected-keyword]
                         report_date=rpt_date,
+                        # pyrefly: ignore[unexpected-keyword]
                         company_name=company_name,
                     )
                     if pdf_all:
@@ -4522,9 +4529,9 @@ if has_data:
         with ctrl_col2:
             include_percent_details = st.toggle(
                 "تفصيل الحالات في النص",
-                value=False,
+                value=True,
                 key="percent_include_details",
-                help="إضافة أعداد كل حالة أسفل نسبة التسليم في النص القابل للنسخ",
+                help="عرض أعداد كل حالة عموديًا أسفل اسم المندوب في النص القابل للنسخ",
             )
 
         percent_rows = build_driver_percentage_rows(
@@ -4568,12 +4575,10 @@ if has_data:
 
             st.markdown("<div style='height:12px'></div>", unsafe_allow_html=True)
 
-            active_statuses = tuple(s for s in status_labels if all_processed.get(s) is not None)
             percent_text = build_percentage_text_output(
                 percent_rows,
                 title="نتائج المندوبين من 100%",
                 include_details=include_percent_details,
-                active_statuses=active_statuses,
             )
 
             col_txt, col_btn = st.columns([5, 1])

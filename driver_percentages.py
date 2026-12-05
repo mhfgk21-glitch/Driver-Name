@@ -155,8 +155,8 @@ def summarize_percentage_rows(rows: list[dict]) -> dict:
 def build_percentage_text_output(
     rows: list[dict],
     title: str = "نتائج المندوبين من 100%",
-    include_details: bool = False,
-    active_statuses: tuple[str, ...] | None = None,
+    include_details: bool = True,
+    in_delivery_label: str = "جاري التوصيل",
 ) -> str:
     """Build copyable Arabic plain-text output for 100% delivery rate results."""
     if not rows:
@@ -173,28 +173,13 @@ def build_percentage_text_output(
     for row in rows:
         lines.append(row["name"])
         if include_details:
-            lines.append(
-                f"نسبة التسليم: {row['rate_text']} ({row['delivered']} / {row['total']})"
-            )
-            status_pairs = (
-                (STATUS_DELIVERED, row["delivered"]),
-                (STATUS_IN_DELIVERY, row["in_delivery"]),
-                (STATUS_DEFERRED, row["deferred"]),
-                (STATUS_RETURNED, row["returned"]),
-            )
-            detail_parts = []
-            for label, count in status_pairs:
-                should_show = (
-                    label == STATUS_DELIVERED
-                    or (active_statuses is not None and label in active_statuses)
-                    or (active_statuses is None and count > 0)
-                )
-                if should_show:
-                    detail_parts.append(f"{label}: {count}")
-            if detail_parts:
-                lines.append(" | ".join(detail_parts))
+            lines.append(f"{STATUS_DELIVERED} ({row['delivered']})")
+            lines.append(f"{in_delivery_label} ({row['in_delivery']})")
+            lines.append(f"{STATUS_DEFERRED} ({row['deferred']})")
+            lines.append(f"{STATUS_RETURNED} ({row['returned']})")
+            lines.append(f"النسبة {row['rate_text']}")
         else:
-            lines.append(f"{row['rate_text']} ({row['delivered']} / {row['total']})")
+            lines.append(f"النسبة {row['rate_text']} ({row['delivered']} / {row['total']})")
         lines.append("-" * 15)
 
     return "\n".join(lines)
