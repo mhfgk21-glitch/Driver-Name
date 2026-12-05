@@ -27,13 +27,16 @@ from driver_percentages import (
     build_percentage_text_output,
     summarize_percentage_rows,
 )
-from pdf_formatting import format_pdf_date
+from pdf_formatting import (
+    escape_pdf_paragraph,
+    format_pdf_date,
+    register_arabic_print_fonts,
+)
 
 try:
+    from reportlab.lib.enums import TA_CENTER, TA_RIGHT
     from reportlab.lib.pagesizes import A4
-    from reportlab.pdfbase import pdfmetrics
-    from reportlab.pdfbase.ttfonts import TTFont
-    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak
+    from reportlab.platypus import LongTable, SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak
     from reportlab.lib import colors
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
     REPORTLAB_AVAILABLE = True
@@ -64,11 +67,18 @@ if "current_page" not in st.session_state:
     st.session_state.current_page = "home"
 
 DEFAULT_ACCOUNTING_RATES = {"مركز": 1000, "قضاء": 1250}
+ACCOUNTING_RATES_DEFAULTS_VERSION = 2
 
 if "accounting_assignments" not in st.session_state:
     st.session_state.accounting_assignments = {}
 if "accounting_rates" not in st.session_state:
     st.session_state.accounting_rates = dict(DEFAULT_ACCOUNTING_RATES)
+if st.session_state.get("accounting_rates_defaults_version") != ACCOUNTING_RATES_DEFAULTS_VERSION:
+    if st.session_state.accounting_rates == {"مركز": 2000, "قضاء": 3000}:
+        st.session_state.accounting_rates = dict(DEFAULT_ACCOUNTING_RATES)
+        st.session_state.pop("accounting_center_rate", None)
+        st.session_state.pop("accounting_district_rate", None)
+    st.session_state.accounting_rates_defaults_version = ACCOUNTING_RATES_DEFAULTS_VERSION
 if "accounting_rows" not in st.session_state:
     st.session_state.accounting_rows = None
 
@@ -2490,6 +2500,25 @@ hr { border-color: var(--line) !important; }
     border-color: var(--line);
     color: var(--muted);
 }
+
+@media print {
+    [data-testid="stHeader"],
+    [data-testid="stToolbar"],
+    [data-testid="stSidebar"],
+    .st-key-app_topbar,
+    .stButton,
+    .stDownloadButton,
+    [data-testid="stFileUploader"],
+    .stTabs [data-baseweb="tab-list"] {
+        display: none !important;
+    }
+    .stApp, .stMainBlockContainer, .stat-card, .result-box, .percent-item {
+        background: #ffffff !important;
+        color: #000000 !important;
+        box-shadow: none !important;
+        border-color: #334155 !important;
+    }
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -3162,298 +3191,231 @@ def accounting_build_summary(rows):
     grouped["المبلغ"] = grouped["عدد الطلبات"] * grouped["التسعيرة"]
     return grouped[["المندوب", "القسم", "عدد الطلبات", "التسعيرة", "المبلغ"]]
 
-def accounting_pdf_bytes(summary_df):
-    if not REPORTLAB_AVAILABLE:
-        return None
-
-    import urllib.request
-    import tempfile
-
-    # ── Arabic font resolution ──────────────────────────────────────────────────
-    # Priority: well-known system paths → download Amiri (open Arabic TTF) at runtime
-    font_name = None
-
-    system_candidates = [
-        "/usr/share/fonts/truetype/noto/NotoNaskhArabic-Regular.ttf",
-        "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf",
-        "/usr/share/fonts/opentype/noto/NotoNaskhArabic-Regular.otf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        "C:/Windows/Fonts/arial.ttf",
-        "C:/Windows/Fonts/tahoma.ttf",
-        "C:/Windows/Fonts/calibri.ttf",
-    ]
-    for path in system_candidates:
-        if os.path.exists(path):
-            try:
-                pdfmetrics.registerFont(TTFont("ArabicUI", path))
-                font_name = "ArabicUI"
-                break
-            except Exception:
-                continue
-
-    # Download Amiri (a high-quality open Arabic font) if nothing was found
-    if not font_name:
-        try:
-            amiri_url = (
-                "https://github.com/alif-type/amiri/raw/main/sources/Amiri-Regular.ttf"
-            )
-            tmp_dir = tempfile.gettempdir()
-            amiri_path = os.path.join(tmp_dir, "Amiri-Regular.ttf")
-            if not os.path.exists(amiri_path):
-                urllib.request.urlretrieve(amiri_url, amiri_path)
-            pdfmetrics.registerFont(TTFont("ArabicUI", amiri_path))
-            font_name = "ArabicUI"
-        except Exception:
-            font_name = None  # will fall back below
-
-    # Last resort: use a built-in reportlab font (no Arabic, but won't crash)
-    if not font_name:
-        font_name = "Helvetica"
-
-    # ── Arabic shaping helper ──────────────────────────────────────────────────
-    # reportlab doesn't do RTL/Arabic shaping on its own.
-    # arabic_reshaper + python-bidi produce correctly shaped, right-to-left text.
-    def _ar(text: str) -> str:
-        """Shape and reverse Arabic text for correct PDF rendering."""
-        try:
-            # pyrefly: ignore [missing-import]
-            import arabic_reshaper
-            # pyrefly: ignore [missing-import]
-            from bidi.algorithm import get_display
-            return get_display(arabic_reshaper.reshape(str(text)))
-        except ImportError:
-            return str(text)
-
 def accounting_pdf_bytes(summary_df, mode="per_driver", driver_filter=None, report_date=None, company_name=None):
     """
+    Build a high-contrast, print-ready A4 PDF statement.
     mode:
-      'per_driver'   — page per driver (original)
+      'per_driver'   — page per driver
       'single'       — one specific driver only
-      'all_one_page' — all drivers in a single summary table on one page
+      'all_one_page' — all drivers in a summary table (keeps readable >=9pt font; paginates via LongTable if very large)
     """
     if not REPORTLAB_AVAILABLE:
         return None
 
-    import urllib.request
-    import tempfile
-    import glob
+    def _p(text: object, style: ParagraphStyle) -> Paragraph:
+        return Paragraph(escape_pdf_paragraph(text), style)
 
-    # ── Arabic shaping ─────────────────────────────────────────────────────────
-    def _ar(text: str) -> str:
-        try:
-            import arabic_reshaper
-            from bidi.algorithm import get_display
-            return get_display(arabic_reshaper.reshape(str(text)))
-        except Exception:
-            return str(text)
+    font_regular, font_bold = register_arabic_print_fonts()
 
-    # ── Font resolution ────────────────────────────────────────────────────────
-    font_name = None
-    _FONT_KEY = "ArabicUI"
-    try:
-        from reportlab.pdfbase.pdfmetrics import getRegisteredFontNames
-        if _FONT_KEY in getRegisteredFontNames():
-            font_name = _FONT_KEY
-    except Exception:
-        pass
-
-    if not font_name:
-        for pattern in [
-            "/usr/share/fonts/truetype/noto/NotoNaskhArabic*.ttf",
-            "/usr/share/fonts/truetype/noto/NotoSansArabic*.ttf",
-            "/usr/share/fonts/truetype/noto/Noto*Arabic*.ttf",
-            "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
-            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-            "C:/Windows/Fonts/arial.ttf",
-            "C:/Windows/Fonts/tahoma.ttf",
-        ]:
-            for path in glob.glob(pattern):
-                try:
-                    pdfmetrics.registerFont(TTFont(_FONT_KEY, path))
-                    font_name = _FONT_KEY
-                    break
-                except Exception:
-                    continue
-            if font_name:
-                break
-
-    if not font_name:
-        tmp_path = os.path.join(tempfile.gettempdir(), "Amiri-Regular.ttf")
-        for url in [
-            "https://github.com/google/fonts/raw/main/ofl/amiri/Amiri-Regular.ttf",
-            "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/amiri/Amiri-Regular.ttf",
-        ]:
-            try:
-                if not os.path.exists(tmp_path):
-                    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-                    with urllib.request.urlopen(req, timeout=10) as resp:
-                        with open(tmp_path, "wb") as f:
-                            f.write(resp.read())
-                pdfmetrics.registerFont(TTFont(_FONT_KEY, tmp_path))
-                font_name = _FONT_KEY
-                break
-            except Exception:
-                if os.path.exists(tmp_path):
-                    try: os.remove(tmp_path)
-                    except Exception: pass
-
-    if not font_name:
-        font_name = "Helvetica"
-
-    # ── Shared styles ──────────────────────────────────────────────────────────
     output = BytesIO()
     doc = SimpleDocTemplate(
-        output, pagesize=A4,
-        rightMargin=40, leftMargin=40, topMargin=44, bottomMargin=40
+        output,
+        pagesize=A4,
+        rightMargin=24,
+        leftMargin=24,
+        topMargin=26,
+        bottomMargin=24,
     )
     styles = getSampleStyleSheet()
     title_style = ParagraphStyle(
-        "ArTitle", parent=styles["Title"], fontName=font_name,
-        fontSize=16, leading=22, alignment=1, spaceAfter=6
+        "ArTitle",
+        parent=styles["Title"],
+        fontName=font_bold,
+        fontSize=18,
+        leading=24,
+        alignment=TA_CENTER,
+        textColor=colors.black,
+        spaceAfter=4,
     )
     sub_style = ParagraphStyle(
-        "ArSub", parent=styles["Normal"], fontName=font_name,
-        fontSize=10, leading=14, alignment=1, textColor=colors.HexColor("#667085"),
-        spaceAfter=14
+        "ArSub",
+        parent=styles["Normal"],
+        fontName=font_bold,
+        fontSize=11,
+        leading=15,
+        alignment=TA_CENTER,
+        textColor=colors.black,
+        spaceAfter=12,
     )
     body_style = ParagraphStyle(
-        "ArBody", parent=styles["BodyText"], fontName=font_name,
-        fontSize=11, leading=17, alignment=1
+        "ArBody",
+        parent=styles["BodyText"],
+        fontName=font_bold,
+        fontSize=12.5,
+        leading=18,
+        alignment=TA_CENTER,
+        textColor=colors.black,
     )
     small_style = ParagraphStyle(
-        "ArSmall", parent=body_style, fontSize=8, leading=12,
-        textColor=colors.HexColor("#667085")
+        "ArSmall",
+        parent=styles["Normal"],
+        fontName=font_regular,
+        fontSize=9.5,
+        leading=13,
+        alignment=TA_CENTER,
+        textColor=colors.black,
     )
 
     date_str = format_pdf_date(report_date or date.today())
     comp_suffix = f" ({company_name.strip()})" if company_name and str(company_name).strip() else ""
     story = []
 
-    def _tbl_style(header_color="#0f766e"):
+    def _single_tbl_style():
         return TableStyle([
-            ("FONTNAME",      (0, 0), (-1, -1), font_name),
-            ("FONTSIZE",      (0, 0), (-1, -1), 10),
-            ("ALIGN",         (0, 0), (-1, -1), "CENTER"),
-            ("BACKGROUND",    (0, 0), (-1,  0), colors.HexColor(header_color)),
-            ("TEXTCOLOR",     (0, 0), (-1,  0), colors.white),
-            ("FONTSIZE",      (0, 0), (-1,  0), 11),
-            ("GRID",          (0, 0), (-1, -1), 0.5, colors.HexColor("#dfe7ef")),
-            ("BACKGROUND",    (0, 1), (-1, -1), colors.HexColor("#f8fafc")),
-            ("ROWBACKGROUNDS",(0, 1), (-1, -1),
-                [colors.HexColor("#f8fafc"), colors.HexColor("#ffffff")]),
-            ("TOPPADDING",    (0, 0), (-1, -1), 8),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
+            ("BACKGROUND",    (0, 0), (-1, 0), colors.HexColor("#e5e7eb")),
+            ("TEXTCOLOR",     (0, 0), (-1, 0), colors.black),
+            ("BACKGROUND",    (0, 1), (-1, -2), colors.white),
+            ("BACKGROUND",    (0, -1), (-1, -1), colors.HexColor("#e5e7eb")),
+            ("BOX",           (0, 0), (-1, -1), 1.5, colors.black),
+            ("LINEBELOW",     (0, 0), (-1, 0), 1.5, colors.black),
+            ("LINEABOVE",     (0, -1), (-1, -1), 1.5, colors.black),
+            ("INNERGRID",     (0, 0), (-1, -1), 0.85, colors.HexColor("#1f2937")),
+            ("TOPPADDING",    (0, 0), (-1, -1), 10),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
+            ("LEFTPADDING",   (0, 0), (-1, -1), 10),
+            ("RIGHTPADDING",  (0, 0), (-1, -1), 10),
+            ("VALIGN",        (0, 0), (-1, -1), "MIDDLE"),
         ])
 
-    # ── Mode: all on one page ──────────────────────────────────────────────────
+    # ── Mode: all on one page (readable >=9.5pt, B&W print crisp) ──────────────
     if mode == "all_one_page":
         from reportlab.platypus import KeepTogether
 
-        # A4 usable height ≈ 842 - 44 - 40 = 758 pt
-        # Title + subtitle ≈ 60pt, footer ≈ 20pt → available for table ≈ 678pt
-        n_data_rows = len(summary_df)          # driver rows (no header/total)
-        n_rows_total = n_data_rows + 2          # + header + total
+        n_data_rows = len(summary_df)
+        n_rows_total = n_data_rows + 2
 
-        # Dynamically pick font & padding so everything fits in ~678 pt
-        if n_rows_total <= 18:
-            row_fs, row_pad = 10, 7
-        elif n_rows_total <= 28:
-            row_fs, row_pad = 9, 5
-        elif n_rows_total <= 40:
-            row_fs, row_pad = 8, 4
+        if n_rows_total <= 22:
+            row_fs, row_pad = 11.0, 6
+            use_single_page = True
+        elif n_rows_total <= 34:
+            row_fs, row_pad = 10.0, 4.5
+            use_single_page = True
+        elif n_rows_total <= 42:
+            row_fs, row_pad = 9.5, 3.5
+            use_single_page = True
         else:
-            row_fs, row_pad = 7, 3
+            row_fs, row_pad = 10.0, 5
+            use_single_page = False
 
-        header = [_ar(c) for c in ["المندوب", "القسم", "عدد الطلبات", "التسعيرة", "المبلغ (د.ع)"]]
+        cell_hdr = ParagraphStyle(
+            "AllHdr", parent=styles["Normal"], fontName=font_bold,
+            fontSize=row_fs + 0.5, leading=row_fs + 4, alignment=TA_CENTER,
+            textColor=colors.black,
+        )
+        cell_txt = ParagraphStyle(
+            "AllTxt", parent=styles["Normal"], fontName=font_regular,
+            fontSize=row_fs, leading=row_fs + 3.5, alignment=TA_CENTER,
+            textColor=colors.black,
+        )
+        cell_bold = ParagraphStyle(
+            "AllBold", parent=cell_txt, fontName=font_bold,
+            textColor=colors.black,
+        )
+        cell_driver = ParagraphStyle(
+            "AllDriver", parent=cell_txt, fontName=font_bold,
+            alignment=TA_RIGHT,
+        )
+
+        header = [
+            _p(c, cell_hdr)
+            for c in ["المبلغ (د.ع)", "التسعيرة", "عدد الطلبات", "القسم", "المندوب"]
+        ]
         rows_data = [header]
         for _, row in summary_df.iterrows():
             rows_data.append([
-                _ar(str(row["المندوب"])),
-                _ar(str(row["القسم"])),
-                f"{int(row['عدد الطلبات']):,}",
-                f"{int(row['التسعيرة']):,}",
-                f"{int(row['المبلغ']):,}",
+                _p(f"{int(row['المبلغ']):,}", cell_bold),
+                _p(f"{int(row['التسعيرة']):,}", cell_txt),
+                _p(f"{int(row['عدد الطلبات']):,}", cell_txt),
+                _p(str(row["القسم"]), cell_txt),
+                _p(str(row["المندوب"]), cell_driver),
             ])
-        # totals row
         rows_data.append([
-            _ar("الإجمالي"), "",
-            f"{int(summary_df['عدد الطلبات'].sum()):,}",
+            _p(f"{int(summary_df['المبلغ'].sum()):,}", cell_bold),
             "",
-            f"{int(summary_df['المبلغ'].sum()):,}",
+            _p(f"{int(summary_df['عدد الطلبات'].sum()):,}", cell_bold),
+            "",
+            _p("الإجمالي", cell_bold),
         ])
 
         total_idx = len(rows_data) - 1
-        tbl = Table(rows_data, colWidths=[130, 65, 80, 80, 90], hAlign="CENTER")
-        ts = TableStyle([
-            ("FONTNAME",      (0, 0), (-1, -1), font_name),
-            ("FONTSIZE",      (0, 0), (-1, -1), row_fs),
-            ("FONTSIZE",      (0, 0), (-1,  0), row_fs + 1),   # header slightly bigger
-            ("ALIGN",         (0, 0), (-1, -1), "CENTER"),
-            ("BACKGROUND",    (0, 0), (-1,  0), colors.HexColor("#0f766e")),
-            ("TEXTCOLOR",     (0, 0), (-1,  0), colors.white),
-            ("GRID",          (0, 0), (-1, -1), 0.4, colors.HexColor("#dfe7ef")),
-            ("BACKGROUND",    (0, 1), (-1, total_idx - 1), colors.HexColor("#f8fafc")),
-            ("ROWBACKGROUNDS",(0, 1), (-1, total_idx - 1),
-                [colors.HexColor("#f8fafc"), colors.HexColor("#ffffff")]),
+        col_widths = [105, 85, 85, 67, 205]
+        table_cls = Table if use_single_page else LongTable
+        table_kwargs = {"colWidths": col_widths, "hAlign": "CENTER"}
+        if not use_single_page:
+            table_kwargs["repeatRows"] = 1
+        tbl = table_cls(rows_data, **table_kwargs)
+        tbl.setStyle(TableStyle([
+            ("BACKGROUND",    (0, 0), (-1, 0), colors.HexColor("#e5e7eb")),
+            ("TEXTCOLOR",     (0, 0), (-1, 0), colors.black),
+            ("BACKGROUND",    (0, 1), (-1, total_idx - 1), colors.white),
+            ("BACKGROUND",    (0, total_idx), (-1, total_idx), colors.HexColor("#e5e7eb")),
+            ("BOX",           (0, 0), (-1, -1), 1.5, colors.black),
+            ("LINEBELOW",     (0, 0), (-1, 0), 1.5, colors.black),
+            ("LINEABOVE",     (0, total_idx), (-1, total_idx), 1.5, colors.black),
+            ("INNERGRID",     (0, 0), (-1, -1), 0.8, colors.HexColor("#1f2937")),
             ("TOPPADDING",    (0, 0), (-1, -1), row_pad),
             ("BOTTOMPADDING", (0, 0), (-1, -1), row_pad),
-            # totals row styling
-            ("BACKGROUND",    (0, total_idx), (-1, total_idx), colors.HexColor("#ccfbf1")),
-            ("TEXTCOLOR",     (0, total_idx), (-1, total_idx), colors.HexColor("#0f766e")),
-            ("FONTNAME",      (0, total_idx), (-1, total_idx), font_name),
-        ])
-        tbl.setStyle(ts)
+            ("LEFTPADDING",   (0, 0), (-1, -1), 6),
+            ("RIGHTPADDING",  (0, 0), (-1, -1), 6),
+            ("VALIGN",        (0, 0), (-1, -1), "MIDDLE"),
+        ]))
 
-        block = [
-            Paragraph(_ar(f"كشف محاسبة المندوبين{comp_suffix}"), title_style),
-            Paragraph(_ar(f"تاريخ الكشف: {date_str}"), sub_style),
-            tbl,
-            Spacer(1, 10),
-            Paragraph(_ar("نظام بيانات المندوبين"), small_style),
-        ]
-        story.append(KeepTogether(block))
-
-    # ── Mode: single driver ────────────────────────────────────────────────────
-    elif mode == "single" and driver_filter:
-        df_f = summary_df[summary_df["المندوب"] == driver_filter]
-        for idx, row in df_f.reset_index(drop=True).iterrows():
-            story.append(Paragraph(_ar(f"كشف محاسبة المندوب{comp_suffix}"), title_style))
-            story.append(Paragraph(_ar(f"تاريخ الكشف: {date_str}"), sub_style))
-            story.append(Paragraph(_ar(f"المندوب: {row['المندوب']}"), body_style))
-            story.append(Paragraph(_ar(f"القسم: {row['القسم']}"), body_style))
-            story.append(Spacer(1, 10))
-            data = [
-                [_ar("البيان"), _ar("القيمة")],
-                [_ar("عدد الطلبات"), f"{int(row['عدد الطلبات']):,}"],
-                [_ar("تسعيرة الطلب"), f"{int(row['التسعيرة']):,} د.ع"],
-                [_ar("المبلغ المستحق"), f"{int(row['المبلغ']):,} د.ع"],
+        if use_single_page:
+            block = [
+                _p(f"كشف محاسبة المندوبين{comp_suffix}", title_style),
+                _p(f"تاريخ الكشف: {date_str}", sub_style),
+                tbl,
+                Spacer(1, 10),
+                _p("نظام بيانات المندوبين", small_style),
             ]
-            tbl = Table(data, colWidths=[230, 230], hAlign="CENTER")
-            tbl.setStyle(_tbl_style())
-            story.append(tbl)
-            story.append(Spacer(1, 20))
-            story.append(Paragraph(_ar("نظام بيانات المندوبين"), small_style))
+            story.append(KeepTogether(block))
+        else:
+            story.extend([
+                _p(f"كشف محاسبة المندوبين{comp_suffix}", title_style),
+                _p(f"تاريخ الكشف: {date_str}", sub_style),
+                tbl,
+                Spacer(1, 10),
+                _p("نظام بيانات المندوبين", small_style),
+            ])
 
-    # ── Mode: per_driver (original — page per driver) ──────────────────────────
+    # ── Mode: single driver or per_driver ──────────────────────────────────────
     else:
-        for idx, row in summary_df.reset_index(drop=True).iterrows():
-            story.append(Paragraph(_ar(f"كشف محاسبة المندوب{comp_suffix}"), title_style))
-            story.append(Paragraph(_ar(f"تاريخ الكشف: {date_str}"), sub_style))
-            story.append(Paragraph(_ar(f"المندوب: {row['المندوب']}"), body_style))
-            story.append(Paragraph(_ar(f"القسم: {row['القسم']}"), body_style))
-            story.append(Spacer(1, 10))
+        df_target = (
+            summary_df[summary_df["المندوب"] == driver_filter]
+            if mode == "single" and driver_filter
+            else summary_df
+        )
+        single_hdr = ParagraphStyle(
+            "SingleHdr", parent=styles["Normal"], fontName=font_bold,
+            fontSize=12.5, leading=16, alignment=TA_CENTER, textColor=colors.black,
+        )
+        single_label = ParagraphStyle(
+            "SingleLabel", parent=styles["Normal"], fontName=font_bold,
+            fontSize=12, leading=16, alignment=TA_CENTER, textColor=colors.black,
+        )
+        single_val = ParagraphStyle(
+            "SingleVal", parent=styles["Normal"], fontName=font_bold,
+            fontSize=12, leading=16, alignment=TA_CENTER, textColor=colors.black,
+        )
+        df_reset = df_target.reset_index(drop=True)
+        for idx, row in df_reset.iterrows():
+            story.append(_p(f"كشف محاسبة المندوب{comp_suffix}", title_style))
+            story.append(_p(f"تاريخ الكشف: {date_str}", sub_style))
+            story.append(_p(f"المندوب: {row['المندوب']}", body_style))
+            story.append(_p(f"القسم: {row['القسم']}", body_style))
+            story.append(Spacer(1, 12))
             data = [
-                [_ar("البيان"), _ar("القيمة")],
-                [_ar("عدد الطلبات"), f"{int(row['عدد الطلبات']):,}"],
-                [_ar("تسعيرة الطلب"), f"{int(row['التسعيرة']):,} د.ع"],
-                [_ar("المبلغ المستحق"), f"{int(row['المبلغ']):,} د.ع"],
+                [_p("القيمة", single_hdr), _p("البيان", single_hdr)],
+                [_p(f"{int(row['عدد الطلبات']):,}", single_val), _p("عدد الطلبات", single_label)],
+                [_p(f"{int(row['التسعيرة']):,} د.ع", single_val), _p("تسعيرة الطلب", single_label)],
+                [_p(f"{int(row['المبلغ']):,} د.ع", single_val), _p("المبلغ المستحق", single_label)],
             ]
-            tbl = Table(data, colWidths=[230, 230], hAlign="CENTER")
-            tbl.setStyle(_tbl_style())
+            tbl = Table(data, colWidths=[245, 245], hAlign="CENTER")
+            tbl.setStyle(_single_tbl_style())
             story.append(tbl)
-            story.append(Spacer(1, 20))
-            story.append(Paragraph(_ar("نظام بيانات المندوبين"), small_style))
-            if idx < len(summary_df) - 1:
+            story.append(Spacer(1, 18))
+            story.append(_p("نظام بيانات المندوبين", small_style))
+            if idx < len(df_reset) - 1:
                 story.append(PageBreak())
 
     doc.build(story)
@@ -3541,26 +3503,53 @@ def render_accounting_page():
 
     with tab_rates:
         st.markdown("### تسعيرة الأقسام")
+        st.caption(
+            f"التسعيرة الافتراضية: المركز {DEFAULT_ACCOUNTING_RATES['مركز']:,} د.ع | القضاء {DEFAULT_ACCOUNTING_RATES['قضاء']:,} د.ع"
+        )
+        if "accounting_center_rate" not in st.session_state:
+            st.session_state.accounting_center_rate = int(
+                st.session_state.accounting_rates.get("مركز", DEFAULT_ACCOUNTING_RATES["مركز"])
+            )
+        if "accounting_district_rate" not in st.session_state:
+            st.session_state.accounting_district_rate = int(
+                st.session_state.accounting_rates.get("قضاء", DEFAULT_ACCOUNTING_RATES["قضاء"])
+            )
         rate_cols = st.columns(2)
         with rate_cols[0]:
             center_rate = st.number_input(
                 "تسعيرة المركز (د.ع)", min_value=0, step=250,
-                value=int(st.session_state.accounting_rates.get("مركز", DEFAULT_ACCOUNTING_RATES["مركز"])),
                 key="accounting_center_rate",
             )
         with rate_cols[1]:
             district_rate = st.number_input(
                 "تسعيرة القضاء (د.ع)", min_value=0, step=250,
-                value=int(st.session_state.accounting_rates.get("قضاء", DEFAULT_ACCOUNTING_RATES["قضاء"])),
                 key="accounting_district_rate",
             )
-        if st.button("💾 حفظ التسعيرات", key="save_accounting_rates", type="primary"):
-            st.session_state.accounting_rates = {
-                "مركز": int(center_rate),
-                "قضاء": int(district_rate),
-            }
-            st.success("تم حفظ التسعيرات.")
-            st.rerun()
+        def _reset_accounting_rates() -> None:
+            st.session_state.accounting_rates = dict(DEFAULT_ACCOUNTING_RATES)
+            st.session_state.accounting_center_rate = DEFAULT_ACCOUNTING_RATES["مركز"]
+            st.session_state.accounting_district_rate = DEFAULT_ACCOUNTING_RATES["قضاء"]
+            st.session_state.accounting_rates_reset_notice = True
+
+        btn_col1, btn_col2 = st.columns(2)
+        with btn_col1:
+            if st.button("💾 حفظ التسعيرات", key="save_accounting_rates", type="primary", use_container_width=True):
+                st.session_state.accounting_rates = {
+                    "مركز": int(center_rate),
+                    "قضاء": int(district_rate),
+                }
+                st.success("تم حفظ التسعيرات.")
+                st.rerun()
+        with btn_col2:
+            st.button(
+                "🔄 استعادة الافتراضي (1000 / 1250)",
+                key="reset_accounting_rates",
+                type="secondary",
+                use_container_width=True,
+                on_click=_reset_accounting_rates,
+            )
+        if st.session_state.pop("accounting_rates_reset_notice", False):
+            st.success("تمت استعادة التسعيرة الافتراضية.")
 
     with tab_report:
         if st.session_state.accounting_rows is None:
