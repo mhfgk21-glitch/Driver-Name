@@ -20,6 +20,13 @@ from html import escape as html_escape
 from io import BytesIO
 from datetime import date, datetime, timedelta
 from auth_cookie import create_auth_cookie, verify_auth_cookie
+from driver_percentages import (
+    STATUS_DELIVERED,
+    build_driver_percentage_rows,
+    build_percentage_dataframe,
+    build_percentage_text_output,
+    summarize_percentage_rows,
+)
 from pdf_formatting import format_pdf_date
 
 try:
@@ -700,16 +707,21 @@ body, .stApp {
 }
 
 .stMainBlockContainer:has(.results-tabs-marker) .stTabs [data-baseweb="tab"]:nth-child(2)::before {
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 5 5 19'/%3E%3Ccircle cx='6.5' cy='6.5' r='2.5'/%3E%3Ccircle cx='17.5' cy='17.5' r='2.5'/%3E%3C/svg%3E");
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 5 5 19'/%3E%3Ccircle cx='6.5' cy='6.5' r='2.5'/%3E%3Ccircle cx='17.5' cy='17.5' r='2.5'/%3E%3C/svg%3E");
+}
+
+.stMainBlockContainer:has(.results-tabs-marker) .stTabs [data-baseweb="tab"]:nth-child(3)::before {
     mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20V11M10 20V5M16 20v-7M22 20H2'/%3E%3Cpath d='m4 8 6-4 6 6 5-5'/%3E%3C/svg%3E");
     -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20V11M10 20V5M16 20v-7M22 20H2'/%3E%3Cpath d='m4 8 6-4 6 6 5-5'/%3E%3C/svg%3E");
 }
 
-.stMainBlockContainer:has(.results-tabs-marker) .stTabs [data-baseweb="tab"]:nth-child(3)::before {
+.stMainBlockContainer:has(.results-tabs-marker) .stTabs [data-baseweb="tab"]:nth-child(4)::before {
     mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='4' width='17' height='16' rx='2'/%3E%3Cpath d='M3.5 9h17M9 4v16M15 9v11'/%3E%3C/svg%3E");
     -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='4' width='17' height='16' rx='2'/%3E%3Cpath d='M3.5 9h17M9 4v16M15 9v11'/%3E%3C/svg%3E");
 }
 
-.stMainBlockContainer:has(.results-tabs-marker) .stTabs [data-baseweb="tab"]:nth-child(4)::before {
+.stMainBlockContainer:has(.results-tabs-marker) .stTabs [data-baseweb="tab"]:nth-child(5)::before {
     mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12M7.5 10.5 12 15l4.5-4.5M4 16v4h16v-4'/%3E%3C/svg%3E");
     -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12M7.5 10.5 12 15l4.5-4.5M4 16v4h16v-4'/%3E%3C/svg%3E");
 }
@@ -729,7 +741,8 @@ body, .stApp {
     transition: color 0.22s ease, background 0.22s ease, box-shadow 0.22s ease, transform 0.22s ease;
 }
 
-.stMainBlockContainer:has(.accounting-tabs-marker) .stTabs [aria-selected="true"]::before {
+.stMainBlockContainer:has(.accounting-tabs-marker) .stTabs [aria-selected="true"]::before,
+.stMainBlockContainer:has(.results-tabs-marker) .stTabs [aria-selected="true"]::before {
     opacity: 1;
     transform: scale(1.08);
 }
@@ -1068,6 +1081,141 @@ body, .stApp {
     text-align: right;
     direction: rtl;
 }
+
+.percent-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 430px;
+    overflow-y: auto;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface-soft);
+    margin-bottom: 14px;
+}
+
+.percent-item {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.percent-item:hover {
+    border-color: #9ac9c4;
+    box-shadow: 0 4px 14px rgba(15, 118, 110, 0.08);
+}
+
+.percent-item-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.percent-driver-name {
+    font-weight: 800;
+    font-size: 0.96rem;
+    color: var(--ink);
+}
+
+.percent-item-stats {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.percent-ratio {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--muted);
+    direction: ltr;
+    unicode-bidi: isolate;
+}
+
+.percent-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 56px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 0.84rem;
+    font-weight: 800;
+    direction: ltr;
+    unicode-bidi: isolate;
+}
+
+.percent-pill.is-high {
+    background: #ecfdf5;
+    color: #047857;
+    border: 1px solid #a7f3d0;
+}
+
+.percent-pill.is-mid {
+    background: #fffbeb;
+    color: #b45309;
+    border: 1px solid #fde68a;
+}
+
+.percent-pill.is-low {
+    background: #fff1f2;
+    color: #be123c;
+    border: 1px solid #fecdd3;
+}
+
+.percent-bar-track {
+    width: 100%;
+    height: 10px;
+    border-radius: 999px;
+    background: #e9eef5;
+    overflow: hidden;
+}
+
+.percent-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.35s ease;
+}
+
+.percent-bar-fill.is-high {
+    background: linear-gradient(90deg, #10b981, #047857);
+}
+
+.percent-bar-fill.is-mid {
+    background: linear-gradient(90deg, #f59e0b, #d97706);
+}
+
+.percent-bar-fill.is-low {
+    background: linear-gradient(90deg, #fb7185, #be123c);
+}
+
+.percent-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.percent-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    border: 1px solid transparent;
+}
+
+.percent-chip.is-delivered { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+.percent-chip.is-delivery  { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+.percent-chip.is-deferred  { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+.percent-chip.is-returned  { background: #fff1f2; color: #be123c; border-color: #fecdd3; }
 
 .badge {
     display: inline-block;
@@ -2177,11 +2325,63 @@ hr { border-color: var(--line) !important; }
 .stApp:has(.theme-dark-marker) .stat-card,
 .stApp:has(.theme-dark-marker) .status-card,
 .stApp:has(.theme-dark-marker) .result-box,
+.stApp:has(.theme-dark-marker) .percent-item,
 .stApp:has(.theme-dark-marker) [data-testid="metric-container"],
 .stApp:has(.theme-dark-marker) .stTabs [data-baseweb="tab-list"] {
     background: #172033;
     border-color: #334155;
     color: #e5e7eb;
+}
+
+.stApp:has(.theme-dark-marker) .percent-list {
+    background: #0f172a;
+    border-color: #334155;
+}
+
+.stApp:has(.theme-dark-marker) .percent-bar-track {
+    background: #334155;
+}
+
+.stApp:has(.theme-dark-marker) .percent-pill.is-high {
+    background: rgba(16, 185, 129, 0.16);
+    color: #6ee7b7;
+    border-color: rgba(16, 185, 129, 0.35);
+}
+
+.stApp:has(.theme-dark-marker) .percent-pill.is-mid {
+    background: rgba(245, 158, 11, 0.16);
+    color: #fcd34d;
+    border-color: rgba(245, 158, 11, 0.35);
+}
+
+.stApp:has(.theme-dark-marker) .percent-pill.is-low {
+    background: rgba(244, 63, 94, 0.16);
+    color: #fda4af;
+    border-color: rgba(244, 63, 94, 0.35);
+}
+
+.stApp:has(.theme-dark-marker) .percent-chip.is-delivered {
+    background: rgba(16, 185, 129, 0.14);
+    color: #6ee7b7;
+    border-color: rgba(16, 185, 129, 0.3);
+}
+
+.stApp:has(.theme-dark-marker) .percent-chip.is-delivery {
+    background: rgba(59, 130, 246, 0.14);
+    color: #93c5fd;
+    border-color: rgba(59, 130, 246, 0.3);
+}
+
+.stApp:has(.theme-dark-marker) .percent-chip.is-deferred {
+    background: rgba(245, 158, 11, 0.14);
+    color: #fcd34d;
+    border-color: rgba(245, 158, 11, 0.3);
+}
+
+.stApp:has(.theme-dark-marker) .percent-chip.is-returned {
+    background: rgba(244, 63, 94, 0.14);
+    color: #fda4af;
+    border-color: rgba(244, 63, 94, 0.3);
 }
 
 .stApp:has(.theme-dark-marker) .sidebar-brand,
@@ -4232,8 +4432,9 @@ if has_data:
         "<span class='results-tabs-marker' aria-hidden='true'></span>",
         unsafe_allow_html=True,
     )
-    tab_results, tab_chart, tab_table, tab_export = st.tabs([
+    tab_results, tab_percent, tab_chart, tab_table, tab_export = st.tabs([
         "النتائج النصية",
+        "النتائج من 100%",
         "الرسم البياني",
         "جدول المندوبين",
         "تصدير البيانات",
@@ -4298,7 +4499,165 @@ if has_data:
                             unsafe_allow_html=True,
                         )
 
-    # ── Tab 2: الرسم البياني ─────────────────────────────────────────────────
+    # ── Tab 2: النتائج من 100% ───────────────────────────────────────────────
+    with tab_percent:
+        if all_processed.get(STATUS_DELIVERED) is None:
+            st.info(
+                "ملاحظة: ملف «تم التسليم» غير مُحمّل حاليًا؛ تُحسب النسبة بقسمة طلبات «تم التسليم» على إجمالي طلبات كل مندوب."
+            )
+
+        sort_options = {
+            "الأعلى نسبة": "rate_desc",
+            "الأقل نسبة": "rate_asc",
+            "أبجدي": "name_asc",
+        }
+        ctrl_col1, ctrl_col2 = st.columns([2.2, 1.4])
+        with ctrl_col1:
+            selected_sort_label = st.radio(
+                "ترتيب النتائج",
+                list(sort_options.keys()),
+                horizontal=True,
+                key="percent_sort_mode",
+            )
+        with ctrl_col2:
+            include_percent_details = st.toggle(
+                "تفصيل الحالات في النص",
+                value=False,
+                key="percent_include_details",
+                help="إضافة أعداد كل حالة أسفل نسبة التسليم في النص القابل للنسخ",
+            )
+
+        percent_rows = build_driver_percentage_rows(
+            all_processed,
+            search_query=search_query,
+            sort_mode=sort_options[selected_sort_label],
+        )
+
+        if not percent_rows:
+            st.info("لا توجد نتائج مطابقة للبحث الحالي.")
+        else:
+            pct_summary = summarize_percentage_rows(percent_rows)
+            kpi_cols = st.columns(3)
+            with kpi_cols[0]:
+                st.markdown(
+                    f'<div class="stat-card">'
+                    f'<div class="stat-label"><i class="pi pi-chart-bar"></i> متوسط التسليم الإجمالي</div>'
+                    f'<div class="stat-value stat-green" style="font-size:1.75rem; margin:2px 0; direction:ltr; unicode-bidi:isolate;">{pct_summary["overall_rate_text"]}</div>'
+                    f'<div class="stat-label">{pct_summary["total_delivered"]:,} من {pct_summary["total_orders"]:,} طلب</div>'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
+            with kpi_cols[1]:
+                st.markdown(
+                    f'<div class="stat-card">'
+                    f'<div class="stat-label"><i class="pi pi-check-circle"></i> مندوبون بنسبة 100%</div>'
+                    f'<div class="stat-value stat-blue" style="font-size:1.75rem; margin:2px 0;">{pct_summary["perfect_count"]}</div>'
+                    f'<div class="stat-label">من أصل {pct_summary["driver_count"]} مندوب</div>'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
+            with kpi_cols[2]:
+                st.markdown(
+                    f'<div class="stat-card">'
+                    f'<div class="stat-label"><i class="pi pi-trophy"></i> الأعلى نسبة تسليم</div>'
+                    f'<div class="stat-value stat-orange" style="font-size:1.15rem; margin:4px 0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{html_escape(pct_summary["top_driver_name"])}</div>'
+                    f'<div class="stat-label" style="direction:ltr; unicode-bidi:isolate;">{pct_summary["top_driver_rate_text"]}</div>'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
+
+            st.markdown("<div style='height:12px'></div>", unsafe_allow_html=True)
+
+            active_statuses = tuple(s for s in status_labels if all_processed.get(s) is not None)
+            percent_text = build_percentage_text_output(
+                percent_rows,
+                title="نتائج المندوبين من 100%",
+                include_details=include_percent_details,
+                active_statuses=active_statuses,
+            )
+
+            col_txt, col_btn = st.columns([5, 1])
+            with col_btn:
+                st.download_button(
+                    "تنزيل",
+                    percent_text,
+                    "drivers_percentage_100.txt",
+                    "text/plain",
+                    key="dl_percent_txt",
+                    use_container_width=True,
+                )
+                render_copy_button(percent_text, "percent-results")
+            with col_txt:
+                st.markdown(
+                    f'<div class="result-box" style="border-color:#0f766e55">{text_as_safe_html(percent_text)}</div>',
+                    unsafe_allow_html=True,
+                )
+
+            st.markdown(
+                "<div class='section-title' style='margin-top:18px'><i class='pi pi-chart-bar'></i><span>أشرطة النسب لكل مندوب</span></div>",
+                unsafe_allow_html=True,
+            )
+            bar_items_html = []
+            for row in percent_rows:
+                rate_val = max(0.0, min(100.0, float(row["rate"])))
+                if rate_val >= 80.0:
+                    tier_cls = "is-high"
+                elif rate_val >= 50.0:
+                    tier_cls = "is-mid"
+                else:
+                    tier_cls = "is-low"
+
+                chips = [
+                    f"<span class='percent-chip is-delivered'>تم التسليم: {row['delivered']:,}</span>"
+                ]
+                if row["in_delivery"] or all_processed.get("قيد التوصيل") is not None:
+                    chips.append(f"<span class='percent-chip is-delivery'>قيد التوصيل: {row['in_delivery']:,}</span>")
+                if row["deferred"] or all_processed.get("المؤجل") is not None:
+                    chips.append(f"<span class='percent-chip is-deferred'>المؤجل: {row['deferred']:,}</span>")
+                if row["returned"] or all_processed.get("الراجع") is not None:
+                    chips.append(f"<span class='percent-chip is-returned'>الراجع: {row['returned']:,}</span>")
+
+                bar_items_html.append(
+                    f'<div class="percent-item">'
+                    f'<div class="percent-item-head">'
+                    f'<span class="percent-driver-name">{html_escape(row["name"])}</span>'
+                    f'<div class="percent-item-stats">'
+                    f'<span class="percent-ratio">{row["delivered"]:,} / {row["total"]:,}</span>'
+                    f'<span class="percent-pill {tier_cls}">{row["rate_text"]}</span>'
+                    f'</div>'
+                    f'</div>'
+                    f'<div class="percent-bar-track" aria-hidden="true">'
+                    f'<div class="percent-bar-fill {tier_cls}" style="width:{rate_val:.1f}%"></div>'
+                    f'</div>'
+                    f'<div class="percent-chips">{"".join(chips)}</div>'
+                    f'</div>'
+                )
+
+            st.markdown(
+                f'<div class="percent-list">{"".join(bar_items_html)}</div>',
+                unsafe_allow_html=True,
+            )
+
+            with st.expander("الجدول التفصيلي للنتائج من 100%", expanded=True):
+                df_percent = build_percentage_dataframe(percent_rows)
+                st.dataframe(
+                    df_percent,
+                    use_container_width=True,
+                    hide_index=True,
+                    height=min(420, 42 + len(df_percent) * 36),
+                    column_config={
+                        "نسبة التسليم %": st.column_config.ProgressColumn(
+                            "نسبة التسليم %",
+                            help="نسبة طلبات «تم التسليم» من إجمالي طلبات المندوب",
+                            format="%.1f%%",
+                            min_value=0,
+                            max_value=100,
+                            color="auto",
+                        ),
+                    },
+                )
+
+    # ── Tab 3: الرسم البياني ─────────────────────────────────────────────────
     with tab_chart:
         chart_type = st.radio("نوع الرسم", ["أعمدة", "دائري", "مقارنة الحالات"], horizontal=True)
 
@@ -4381,7 +4740,7 @@ if has_data:
                 )
                 st.plotly_chart(fig, use_container_width=True)
 
-    # ── Tab 3: جدول المندوبين ────────────────────────────────────────────────
+    # ── Tab 4: جدول المندوبين ────────────────────────────────────────────────
     with tab_table:
         rows = []
         for status, data in all_processed.items():
@@ -4407,7 +4766,7 @@ if has_data:
 
             st.metric("إجمالي الصفوف", len(df_table))
 
-    # ── Tab 4: تصدير البيانات ────────────────────────────────────────────────
+    # ── Tab 5: تصدير البيانات ────────────────────────────────────────────────
     with tab_export:
         st.markdown("<div class='section-title'><i class='pi pi-file-export'></i><span>خيارات التصدير</span></div>", unsafe_allow_html=True)
         exp_cols = st.columns(3)
