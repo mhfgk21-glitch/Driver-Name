@@ -16,8 +16,8 @@ except ImportError:  # pragma: no cover
 
 
 def format_pdf_date(value: date) -> str:
-    """Keep date digits and separators in left-to-right order in RTL PDF text."""
-    return f"\u200e{value:%Y/%m/%d}\u200e"
+    """Keep compact date digits in left-to-right order in RTL PDF text."""
+    return f"\u200e{value:%Y%m%d}\u200e"
 
 
 def shape_arabic_pdf(value: object) -> str:

@@ -13,14 +13,14 @@ from pdf_formatting import (
 
 
 class PdfDateFormattingTests(unittest.TestCase):
-    def test_date_keeps_slashes_and_order_in_arabic_pdf_text(self):
+    def test_compact_date_keeps_digit_order_in_arabic_pdf_text(self):
         formatted_date = format_pdf_date(date(2026, 10, 7))
         displayed_text = get_display(
             arabic_reshaper.reshape(f"تاريخ الكشف: {formatted_date}")
         )
 
-        self.assertIn("2026/10/07", formatted_date)
-        self.assertIn("2026/10/07", displayed_text)
+        self.assertIn("20261007", formatted_date)
+        self.assertIn("20261007", displayed_text)
 
     def test_currency_and_xml_escaping_in_pdf_paragraphs(self):
         shaped_amount = shape_arabic_pdf("1,250 د.ع")
