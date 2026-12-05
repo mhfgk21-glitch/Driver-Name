@@ -27,12 +27,18 @@ from driver_percentages import (
     build_percentage_text_output,
     summarize_percentage_rows,
 )
+import pdf_formatting
 from pdf_formatting import (
-    add_pdf_page_footer,
     escape_pdf_paragraph,
     format_pdf_date,
     register_arabic_print_fonts,
 )
+
+
+def add_pdf_page_footer_if_available(canvas, doc, font_name, report_name=""):
+    footer = getattr(pdf_formatting, "add_pdf_page_footer", None)
+    if footer is not None:
+        footer(canvas, doc, font_name, report_name)
 
 try:
     from reportlab.lib.enums import TA_CENTER, TA_RIGHT
@@ -3423,7 +3429,7 @@ def accounting_pdf_bytes(summary_df, mode="per_driver", driver_filter=None, repo
                 story.append(PageBreak())
 
     def _draw_page(canvas, doc):
-        add_pdf_page_footer(
+        add_pdf_page_footer_if_available(
             canvas,
             doc,
             font_regular,

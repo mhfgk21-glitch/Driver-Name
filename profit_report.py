@@ -15,12 +15,18 @@ from reportlab.platypus import (
     Table,
     TableStyle,
 )
+import pdf_formatting
 from pdf_formatting import (
-    add_pdf_page_footer,
     escape_pdf_paragraph,
     format_pdf_date,
     register_arabic_print_fonts,
 )
+
+
+def add_pdf_page_footer_if_available(canvas, doc, font_name, report_name=""):
+    footer = getattr(pdf_formatting, "add_pdf_page_footer", None)
+    if footer is not None:
+        footer(canvas, doc, font_name, report_name)
 
 
 def _paragraph(value: object, style: ParagraphStyle) -> Paragraph:
@@ -221,7 +227,7 @@ def profit_report_pdf_bytes(
         _paragraph("تم إعداد التقرير آليًا من كشف المحاسبة والتسعيرات المعتمدة.", small_style),
     ])
     def _draw_page(canvas, doc):
-        add_pdf_page_footer(
+        add_pdf_page_footer_if_available(
             canvas,
             doc,
             font_regular,
