@@ -89,7 +89,9 @@ def profit_report_pdf_bytes(
     fines: int,
     report_date: date,
     company_name: str = "",
+    card_fee: int | None = None,
 ) -> bytes:
+    total_cards = int(driver_summary["عدد الطلبات"].sum())
     driver_wages = int(driver_summary["المبلغ"].sum())
     gross_revenue = int(gross_revenue)
     vehicle_transport = int(vehicle_transport)
@@ -173,6 +175,13 @@ def profit_report_pdf_bytes(
 
     financial_rows = [
         [_paragraph("البيان", cell_style), _paragraph("القيمة (د.ع)", cell_style)],
+    ]
+    if card_fee is not None:
+        financial_rows.extend([
+            [_paragraph("عدد البطايق", cell_style), _paragraph(f"{total_cards:,}", cell_style)],
+            [_paragraph("أجرة البطاقة الواحدة", cell_style), _paragraph(f"{int(card_fee):,}", cell_style)],
+        ])
+    financial_rows.extend([
         [_paragraph("الإيرادات الكلية", cell_style), _paragraph(f"{gross_revenue:,}", cell_style)],
         [_paragraph("أجور المندوبين", cell_style), _paragraph(f"- {driver_wages:,}", cell_style)],
         [_paragraph("أجور نقل السيارة", cell_style), _paragraph(f"- {vehicle_transport:,}", cell_style)],
@@ -180,7 +189,7 @@ def profit_report_pdf_bytes(
         [_paragraph("إجمالي الخصومات", cell_style), _paragraph(f"- {driver_wages + vehicle_transport + fines:,}", cell_style)],
         [_paragraph("صافي الأرباح", cell_style), _paragraph(f"{net_profit:,}", cell_style)],
         [_paragraph("هامش الربح", cell_style), _paragraph(f"{profit_margin:.1f}%", cell_style)],
-    ]
+    ])
     financial_table = Table(financial_rows, colWidths=[260, 245], hAlign="CENTER")
     financial_table.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0f766e")),

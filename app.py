@@ -63,10 +63,12 @@ if "show_user_management" not in st.session_state:
 if "current_page" not in st.session_state:
     st.session_state.current_page = "home"
 
+DEFAULT_ACCOUNTING_RATES = {"مركز": 1000, "قضاء": 1250}
+
 if "accounting_assignments" not in st.session_state:
     st.session_state.accounting_assignments = {}
 if "accounting_rates" not in st.session_state:
-    st.session_state.accounting_rates = {"مركز": 2000, "قضاء": 3000}
+    st.session_state.accounting_rates = dict(DEFAULT_ACCOUNTING_RATES)
 if "accounting_rows" not in st.session_state:
     st.session_state.accounting_rows = None
 
@@ -3542,14 +3544,14 @@ def render_accounting_page():
         rate_cols = st.columns(2)
         with rate_cols[0]:
             center_rate = st.number_input(
-                "تسعيرة المركز (د.ع)", min_value=0, step=500,
-                value=int(st.session_state.accounting_rates.get("مركز", 2000)),
+                "تسعيرة المركز (د.ع)", min_value=0, step=250,
+                value=int(st.session_state.accounting_rates.get("مركز", DEFAULT_ACCOUNTING_RATES["مركز"])),
                 key="accounting_center_rate",
             )
         with rate_cols[1]:
             district_rate = st.number_input(
-                "تسعيرة القضاء (د.ع)", min_value=0, step=500,
-                value=int(st.session_state.accounting_rates.get("قضاء", 3000)),
+                "تسعيرة القضاء (د.ع)", min_value=0, step=250,
+                value=int(st.session_state.accounting_rates.get("قضاء", DEFAULT_ACCOUNTING_RATES["قضاء"])),
                 key="accounting_district_rate",
             )
         if st.button("💾 حفظ التسعيرات", key="save_accounting_rates", type="primary"):
@@ -3672,7 +3674,7 @@ def render_accounting_page():
                 <div class="profit-intro-icon" aria-hidden="true">د.ع</div>
                 <div>
                     <h3>ملخص الأرباح</h3>
-                    <p>أدخل الإيراد والمصاريف الإضافية، وستُخصم أجور المندوبين تلقائيًا من كشف المحاسبة المحمّل.</p>
+                    <p>أدخل أجرة البطاقة الواحدة والمصاريف الإضافية، وسيُحتسب إجمالي الإيرادات (عدد البطايق × أجرة البطاقة) وتُخصم أجور المندوبين تلقائيًا.</p>
                 </div>
             </div>""",
             unsafe_allow_html=True,
@@ -3682,17 +3684,22 @@ def render_accounting_page():
             st.info("ارفع كشف المحاسبة من تبويب «كشف Excel» أولًا لاحتساب أجور المندوبين.")
         else:
             profit_summary = accounting_build_summary(st.session_state.accounting_rows)
+            total_cards = int(profit_summary["عدد الطلبات"].sum())
             driver_wages = int(profit_summary["المبلغ"].sum())
 
-            revenue_col, transport_col, fines_col = st.columns(3)
-            with revenue_col:
-                gross_revenue = st.number_input(
-                    "المبلغ الكلي للإيرادات (د.ع)",
+            card_fee_col, transport_col, fines_col = st.columns(3)
+            with card_fee_col:
+                card_fee = st.number_input(
+                    "أجرة البطاقة الواحدة (د.ع)",
                     min_value=0,
                     value=0,
-                    step=10000,
-                    key="profit_gross_revenue",
-                    help="إجمالي الإيرادات للفترة التي يغطيها كشف المحاسبة.",
+                    step=250,
+                    key="profit_card_fee",
+                    help="تُضرب أجرة البطاقة في إجمالي عدد البطايق لحساب المبلغ الكلي للإيرادات.",
+                )
+                gross_revenue = total_cards * int(card_fee)
+                st.caption(
+                    f"عدد البطايق: {total_cards:,} بطاقة | المبلغ الكلي للإيرادات: {gross_revenue:,} د.ع"
                 )
             with transport_col:
                 vehicle_transport = st.number_input(
@@ -3729,7 +3736,12 @@ def render_accounting_page():
             )
 
             metric_cols = st.columns(4)
-            metric_cols[0].metric("الإيرادات الكلية", f"{int(gross_revenue):,} د.ع")
+            metric_cols[0].metric(
+                "الإيرادات الكلية",
+                f"{int(gross_revenue):,} د.ع",
+                delta=f"{total_cards:,} بطاقة × {int(card_fee):,} د.ع",
+                delta_color="off",
+            )
             metric_cols[1].metric("أجور المندوبين", f"{driver_wages:,} د.ع")
             metric_cols[2].metric(
                 "النقل والغرامات",
@@ -3738,11 +3750,11 @@ def render_accounting_page():
             metric_cols[3].metric("هامش الربح", f"{profit_margin:.1f}%")
 
             st.caption(
-                f"احتُسبت أجور {len(profit_summary):,} مندوبًا حسب الأقسام والتسعيرات الحالية."
+                f"احتُسبت أجور {len(profit_summary):,} مندوبًا ({total_cards:,} بطاقة) حسب الأقسام والتسعيرات الحالية."
             )
             breakdown = pd.DataFrame(
                 [
-                    {"البيان": "المبلغ الكلي للإيرادات", "القيمة (د.ع)": int(gross_revenue)},
+                    {"البيان": f"المبلغ الكلي للإيرادات ({total_cards:,} بطاقة × {int(card_fee):,} د.ع)", "القيمة (د.ع)": int(gross_revenue)},
                     {"البيان": "أجور المندوبين", "القيمة (د.ع)": -driver_wages},
                     {"البيان": "أجور نقل السيارة", "القيمة (د.ع)": -int(vehicle_transport)},
                     {"البيان": "الغرامات", "القيمة (د.ع)": -int(fines)},
@@ -3778,6 +3790,7 @@ def render_accounting_page():
                     fines,
                     profit_report_date,
                     profit_company_name,
+                    card_fee=int(card_fee),
                 )
                 st.download_button(
                     "📄 تنزيل تقرير الأرباح التفصيلي PDF (A4)",
@@ -3795,7 +3808,7 @@ def render_accounting_page():
             if net_profit < 0:
                 st.warning("المصاريف أعلى من الإيرادات؛ النتيجة الحالية تمثل صافي خسارة.")
             elif gross_revenue == 0:
-                st.info("أدخل المبلغ الكلي للإيرادات لاحتساب هامش الربح.")
+                st.info("أدخل أجرة البطاقة الواحدة لاحتساب المبلغ الكلي للإيرادات وهامش الربح.")
 
 
 # ─── Session State ─────────────────────────────────────────────────────────────

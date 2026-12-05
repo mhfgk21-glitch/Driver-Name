@@ -52,6 +52,23 @@ class ProfitReportTests(unittest.TestCase):
         page_count = len(re.findall(rb"/Type\s*/Page\b", pdf))
         self.assertGreater(page_count, 1)
 
+    def test_report_supports_optional_card_fee(self):
+        summary = pd.DataFrame([
+            {
+                "المندوب": "علي",
+                "القسم": "مركز",
+                "عدد الطلبات": 25,
+                "التسعيرة": 1000,
+                "المبلغ": 25000,
+            },
+        ])
+
+        pdf = profit_report_pdf_bytes(
+            summary, 50000, 5000, 0, date(2026, 12, 6), "شركة تجريبية", card_fee=2000
+        )
+
+        self.assertTrue(pdf.startswith(b"%PDF-"))
+
 
 if __name__ == "__main__":
     unittest.main()
