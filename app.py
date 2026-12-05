@@ -28,6 +28,7 @@ from driver_percentages import (
     summarize_percentage_rows,
 )
 from pdf_formatting import (
+    add_pdf_page_footer,
     escape_pdf_paragraph,
     format_pdf_date,
     register_arabic_print_fonts,
@@ -3215,6 +3216,7 @@ def accounting_pdf_bytes(summary_df, mode="per_driver", driver_filter=None, repo
         leftMargin=24,
         topMargin=26,
         bottomMargin=24,
+        title="كشف محاسبة المندوبين",
     )
     styles = getSampleStyleSheet()
     title_style = ParagraphStyle(
@@ -3265,6 +3267,7 @@ def accounting_pdf_bytes(summary_df, mode="per_driver", driver_filter=None, repo
             ("BACKGROUND",    (0, 0), (-1, 0), colors.HexColor("#e5e7eb")),
             ("TEXTCOLOR",     (0, 0), (-1, 0), colors.black),
             ("BACKGROUND",    (0, 1), (-1, -2), colors.white),
+            ("ROWBACKGROUNDS", (0, 1), (-1, -2), [colors.white, colors.HexColor("#f3f4f6")]),
             ("BACKGROUND",    (0, -1), (-1, -1), colors.HexColor("#e5e7eb")),
             ("BOX",           (0, 0), (-1, -1), 1.5, colors.black),
             ("LINEBELOW",     (0, 0), (-1, 0), 1.5, colors.black),
@@ -3348,6 +3351,7 @@ def accounting_pdf_bytes(summary_df, mode="per_driver", driver_filter=None, repo
             ("BACKGROUND",    (0, 0), (-1, 0), colors.HexColor("#e5e7eb")),
             ("TEXTCOLOR",     (0, 0), (-1, 0), colors.black),
             ("BACKGROUND",    (0, 1), (-1, total_idx - 1), colors.white),
+            ("ROWBACKGROUNDS", (0, 1), (-1, total_idx - 1), [colors.white, colors.HexColor("#f3f4f6")]),
             ("BACKGROUND",    (0, total_idx), (-1, total_idx), colors.HexColor("#e5e7eb")),
             ("BOX",           (0, 0), (-1, -1), 1.5, colors.black),
             ("LINEBELOW",     (0, 0), (-1, 0), 1.5, colors.black),
@@ -3418,7 +3422,15 @@ def accounting_pdf_bytes(summary_df, mode="per_driver", driver_filter=None, repo
             if idx < len(df_reset) - 1:
                 story.append(PageBreak())
 
-    doc.build(story)
+    def _draw_page(canvas, doc):
+        add_pdf_page_footer(
+            canvas,
+            doc,
+            font_regular,
+            f"كشف محاسبة المندوبين{comp_suffix}",
+        )
+
+    doc.build(story, onFirstPage=_draw_page, onLaterPages=_draw_page)
     return output.getvalue()
 
 def render_accounting_page():

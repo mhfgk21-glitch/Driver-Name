@@ -37,6 +37,23 @@ def escape_pdf_paragraph(value: object) -> str:
     return html.escape(shaped).replace("&lt;br/&gt;", "<br/>")
 
 
+def add_pdf_page_footer(canvas, doc, font_name: str, report_name: str = "") -> None:
+    """Draw a crisp, optional report name and page number on every printed page."""
+    canvas.saveState()
+    try:
+        width, height = doc.pagesize
+        canvas.setStrokeColorRGB(0.55, 0.58, 0.62)
+        canvas.setLineWidth(0.5)
+        canvas.line(24, 17, width - 24, 17)
+        canvas.setFont(font_name, 8.5)
+        canvas.setFillColorRGB(0.25, 0.27, 0.30)
+        if report_name:
+            canvas.drawRightString(width - 24, 8, shape_arabic_pdf(report_name))
+        canvas.drawCentredString(width / 2, 8, f"{canvas.getPageNumber()}")
+    finally:
+        canvas.restoreState()
+
+
 def _try_register_font(font_key: str, path: str) -> bool:
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont

@@ -16,6 +16,7 @@ from reportlab.platypus import (
     TableStyle,
 )
 from pdf_formatting import (
+    add_pdf_page_footer,
     escape_pdf_paragraph,
     format_pdf_date,
     register_arabic_print_fonts,
@@ -202,7 +203,7 @@ def profit_report_pdf_bytes(
     detail_table.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e5e7eb")),
         ("TEXTCOLOR", (0, 0), (-1, 0), colors.black),
-        ("BACKGROUND", (0, 1), (-1, -2), colors.white),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -2), [colors.white, colors.HexColor("#f3f4f6")]),
         ("BACKGROUND", (0, -1), (-1, -1), colors.HexColor("#e5e7eb")),
         ("BOX", (0, 0), (-1, -1), 1.5, colors.black),
         ("LINEBELOW", (0, 0), (-1, 0), 1.5, colors.black),
@@ -219,5 +220,13 @@ def profit_report_pdf_bytes(
         Spacer(1, 14),
         _paragraph("تم إعداد التقرير آليًا من كشف المحاسبة والتسعيرات المعتمدة.", small_style),
     ])
-    document.build(story)
+    def _draw_page(canvas, doc):
+        add_pdf_page_footer(
+            canvas,
+            doc,
+            font_regular,
+            f"{report_title} - {date_text}",
+        )
+
+    document.build(story, onFirstPage=_draw_page, onLaterPages=_draw_page)
     return output.getvalue()
