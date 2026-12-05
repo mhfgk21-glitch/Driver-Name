@@ -780,6 +780,103 @@ body, .stApp {
     animation: tab-panel-enter 0.26s ease-out both;
 }
 
+.accounting-panel-intro {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 18px;
+    margin: 4px 0 18px;
+    border: 1px solid #cce5e2;
+    border-radius: 14px;
+    background: linear-gradient(115deg, #f0fdfa 0%, var(--surface) 78%);
+    box-shadow: 0 6px 18px rgba(15, 118, 110, 0.06);
+    direction: rtl;
+}
+
+.accounting-panel-step {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    border-radius: 12px;
+    background: #d7f3ed;
+    color: #0f766e;
+    font-size: 0.78rem;
+    font-weight: 900;
+    direction: ltr;
+}
+
+.accounting-panel-copy {
+    flex: 1;
+    min-width: 0;
+}
+
+.accounting-panel-copy h3 {
+    margin: 0 0 3px;
+    color: var(--ink);
+    font-size: 1rem;
+    font-weight: 900;
+}
+
+.accounting-panel-copy p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.82rem;
+    line-height: 1.7;
+}
+
+.accounting-panel-icon {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    border: 1px solid #cce5e2;
+    border-radius: 13px;
+    background: rgba(255, 255, 255, 0.72);
+    color: #0f766e;
+    font-size: 1.15rem;
+}
+
+.stMainBlockContainer:has(.accounting-tabs-marker) .stTabs [role="tabpanel"] [data-testid="stMetric"] {
+    height: 100%;
+    padding: 14px 16px;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: var(--surface);
+    box-shadow: 0 4px 14px rgba(23, 32, 51, 0.045);
+}
+
+.stMainBlockContainer:has(.accounting-tabs-marker) .stTabs [role="tabpanel"] [data-testid="stDataFrame"],
+.stMainBlockContainer:has(.accounting-tabs-marker) .stTabs [role="tabpanel"] [data-testid="stTable"] {
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+}
+
+.stApp:has(.theme-dark-marker) .accounting-panel-intro {
+    border-color: #315d5a;
+    background: linear-gradient(115deg, #173b3b, #172033 78%);
+}
+
+.stApp:has(.theme-dark-marker) .accounting-panel-step {
+    background: #164e4a;
+    color: #99f6e4;
+}
+
+.stApp:has(.theme-dark-marker) .accounting-panel-icon {
+    border-color: #315d5a;
+    background: #1e293b;
+    color: #99f6e4;
+}
+
+.stApp:has(.theme-dark-marker) .stMainBlockContainer:has(.accounting-tabs-marker) .stTabs [role="tabpanel"] [data-testid="stMetric"] {
+    border-color: #334155;
+    background: #172033;
+    box-shadow: none;
+}
+
 .profit-intro {
     display: flex;
     align-items: center;
@@ -2298,6 +2395,10 @@ hr { border-color: var(--line) !important; }
     .stat-card { height: 96px; padding: 14px 10px; }
     .stat-value { font-size: 1.6rem; }
     .stTabs [data-baseweb="tab"] { gap: 6px !important; padding: 8px 9px 10px; font-size: 0.78rem; }
+    .accounting-panel-intro { gap: 10px; padding: 13px 14px; }
+    .accounting-panel-step { width: 34px; height: 34px; flex-basis: 34px; }
+    .accounting-panel-icon { width: 36px; height: 36px; flex-basis: 36px; }
+    .accounting-panel-copy p { font-size: 0.78rem; }
     .stMainBlockContainer:has(.accounting-tabs-marker) .stTabs [data-baseweb="tab"]::before {
         width: 16px;
         height: 16px;
@@ -3449,6 +3550,19 @@ def render_accounting_page():
         unsafe_allow_html=True,
     )
 
+    def render_tab_intro(step, title, description, icon):
+        st.markdown(
+            f"""<div class="accounting-panel-intro" dir="rtl">
+                <span class="accounting-panel-step">{step:02d}</span>
+                <div class="accounting-panel-copy">
+                    <h3>{title}</h3>
+                    <p>{description}</p>
+                </div>
+                <span class="accounting-panel-icon" aria-hidden="true">{icon}</span>
+            </div>""",
+            unsafe_allow_html=True,
+        )
+
     if st.button("العودة إلى الصفحة الرئيسية", key="accounting_back_home"):
         st.session_state.current_page = "home"
         st.rerun()
@@ -3458,6 +3572,12 @@ def render_accounting_page():
     )
 
     with tab_upload:
+        render_tab_intro(
+            1,
+            "رفع كشف Excel",
+            "حمّل ملف المحاسبة لمراجعة الوصولات واحتساب مستحقات المندوبين.",
+            "⇧",
+        )
         uploaded = st.file_uploader(
             "ارفع كشف Excel المحاسبة",
             type=["xlsx", "xls", "csv"],
@@ -3494,11 +3614,26 @@ def render_accounting_page():
             c3.metric("مركز / قضاء", f"{sum(1 for v in st.session_state.accounting_assignments.values() if v == 'مركز')} / {sum(1 for v in st.session_state.accounting_assignments.values() if v == 'قضاء')}")
 
     with tab_assign:
+        render_tab_intro(
+            2,
+            "تقسيم المندوبين",
+            "حدّد القسم لكل مندوب لتطبيق التسعيرة الصحيحة على طلباته.",
+            "👥",
+        )
         if st.session_state.accounting_rows is None:
             st.info("ارفع كشف Excel أولًا.")
         else:
             names = sorted(st.session_state.accounting_rows["المندوب"].drop_duplicates().tolist())
-            st.markdown("### تحديد قسم كل مندوب")
+            center_count = sum(
+                st.session_state.accounting_assignments.get(name, "مركز") == "مركز"
+                for name in names
+            )
+            district_count = len(names) - center_count
+            assignment_metrics = st.columns(3)
+            assignment_metrics[0].metric("إجمالي المندوبين", f"{len(names):,}")
+            assignment_metrics[1].metric("المركز", f"{center_count:,}")
+            assignment_metrics[2].metric("القضاء", f"{district_count:,}")
+            st.markdown("#### تحديد قسم كل مندوب")
             changed = False
             for i, name in enumerate(names):
                 cols = st.columns([3, 1.3])
@@ -3520,6 +3655,12 @@ def render_accounting_page():
                 st.rerun()
 
     with tab_rates:
+        render_tab_intro(
+            3,
+            "تسعيرات الأقسام",
+            "اضبط أجرة الطلب للمركز والقضاء، ثم احفظها لتحديث الحسابات.",
+            "د.ع",
+        )
         st.markdown("### تسعيرة الأقسام")
         st.caption(
             f"التسعيرة الافتراضية: المركز {DEFAULT_ACCOUNTING_RATES['مركز']:,} د.ع | القضاء {DEFAULT_ACCOUNTING_RATES['قضاء']:,} د.ع"
@@ -3570,12 +3711,24 @@ def render_accounting_page():
             st.success("تمت استعادة التسعيرة الافتراضية.")
 
     with tab_report:
+        render_tab_intro(
+            4,
+            "المحاسبة والطباعة",
+            "راجع ملخص المستحقات، ثم نزّل كشفًا لمندوب محدد أو كشفًا شاملًا للطباعة.",
+            "▤",
+        )
         if st.session_state.accounting_rows is None:
             st.info("ارفع كشف Excel أولًا.")
         else:
             summary = accounting_build_summary(st.session_state.accounting_rows)
 
-            # ── جدول الملخص ────────────────────────────────────────────────────
+            total_orders = int(summary["عدد الطلبات"].sum())
+            total_amount = int(summary["المبلغ"].sum())
+            c1, c2 = st.columns(2)
+            c1.metric("إجمالي الطلبات", f"{total_orders:,}")
+            c2.metric("الإجمالي المستحق", f"{total_amount:,} د.ع")
+
+            st.markdown("#### ملخص مستحقات المندوبين")
             st.dataframe(
                 summary.style.format({
                     "عدد الطلبات": "{:,.0f}",
@@ -3585,12 +3738,6 @@ def render_accounting_page():
                 use_container_width=True,
                 hide_index=True,
             )
-            total_orders = int(summary["عدد الطلبات"].sum())
-            total_amount = int(summary["المبلغ"].sum())
-            c1, c2 = st.columns(2)
-            c1.metric("إجمالي الطلبات", f"{total_orders:,}")
-            c2.metric("الإجمالي المستحق", f"{total_amount:,} د.ع")
-
             st.divider()
 
             if not REPORTLAB_AVAILABLE:
@@ -3676,15 +3823,11 @@ def render_accounting_page():
                         )
 
     with tab_profit:
-        st.markdown(
-            """<div class="profit-intro">
-                <div class="profit-intro-icon" aria-hidden="true">د.ع</div>
-                <div>
-                    <h3>ملخص الأرباح</h3>
-                    <p>أدخل أجرة البطاقة الواحدة والمصاريف الإضافية، وسيُحتسب إجمالي الإيرادات (عدد البطايق × أجرة البطاقة) وتُخصم أجور المندوبين تلقائيًا.</p>
-                </div>
-            </div>""",
-            unsafe_allow_html=True,
+        render_tab_intro(
+            5,
+            "ملخص الأرباح",
+            "أدخل أجرة البطاقة والمصاريف الإضافية لمتابعة الإيرادات وصافي الربح.",
+            "د.ع",
         )
 
         if st.session_state.accounting_rows is None:
