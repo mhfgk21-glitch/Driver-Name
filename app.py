@@ -88,6 +88,8 @@ if st.session_state.get("accounting_rates_defaults_version") != ACCOUNTING_RATES
     st.session_state.accounting_rates_defaults_version = ACCOUNTING_RATES_DEFAULTS_VERSION
 if "accounting_rows" not in st.session_state:
     st.session_state.accounting_rows = None
+if "accounting_fines" not in st.session_state:
+    st.session_state.accounting_fines = []
 
 USERS_DB_PATH = os.getenv("APP_USERS_DB", "users.db")
 # OWASP's current PBKDF2-HMAC-SHA256 baseline is 600,000 iterations.
@@ -699,6 +701,11 @@ body, .stApp {
 }
 
 .stMainBlockContainer:has(.accounting-tabs-marker) .stTabs [data-baseweb="tab"]:nth-child(5)::before {
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 2.8 19h18.4L12 3Z'/%3E%3Cpath d='M12 9v4M12 16.5h.01'/%3E%3C/svg%3E");
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 2.8 19h18.4L12 3Z'/%3E%3Cpath d='M12 9v4M12 16.5h.01'/%3E%3C/svg%3E");
+}
+
+.stMainBlockContainer:has(.accounting-tabs-marker) .stTabs [data-baseweb="tab"]:nth-child(6)::before {
     mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 19.5h17M5.5 16V11M10 16V6.5M14.5 16v-3.5M19 16V8'/%3E%3Cpath d='m4.5 8.5 5-4 4.5 5 6-5'/%3E%3C/svg%3E");
     -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 19.5h17M5.5 16V11M10 16V6.5M14.5 16v-3.5M19 16V8'/%3E%3Cpath d='m4.5 8.5 5-4 4.5 5 6-5'/%3E%3C/svg%3E");
 }
@@ -3567,8 +3574,8 @@ def render_accounting_page():
         st.session_state.current_page = "home"
         st.rerun()
 
-    tab_upload, tab_assign, tab_rates, tab_report, tab_profit = st.tabs(
-        ["كشف Excel", "تقسيم المندوبين", "التسعيرات", "المحاسبة والطباعة", "الأرباح"]
+    tab_upload, tab_assign, tab_rates, tab_report, tab_fines, tab_profit = st.tabs(
+        ["كشف Excel", "تقسيم المندوبين", "التسعيرات", "المحاسبة والطباعة", "الغرامات", "الأرباح"]
     )
 
     with tab_upload:
@@ -3822,9 +3829,160 @@ def render_accounting_page():
                             key="dl_all_one_page",
                         )
 
-    with tab_profit:
+    with tab_fines:
         render_tab_intro(
             5,
+            "الغرامات",
+            "سجّل غرامات المندوبين مع السبب والتاريخ، ثم نزّل كشفًا تفصيليًا عند الحاجة.",
+            "!",
+        )
+        if st.session_state.accounting_rows is None:
+            st.info("ارفع كشف Excel أولًا لتحديد المندوب وتسجيل الغرامة عليه.")
+        else:
+            driver_names = sorted(
+                st.session_state.accounting_rows["المندوب"].drop_duplicates().tolist()
+            )
+            with st.form("accounting_fine_form", clear_on_submit=True):
+                fine_cols = st.columns([1.2, 1, 1.2, 2])
+                with fine_cols[0]:
+                    fine_driver = st.selectbox("المندوب", driver_names)
+                with fine_cols[1]:
+                    fine_amount = st.number_input(
+                        "مبلغ الغرامة (د.ع)",
+                        min_value=0,
+                        value=0,
+                        step=1000,
+                    )
+                with fine_cols[2]:
+                    fine_date = st.date_input("تاريخ الغرامة", value=date.today())
+                with fine_cols[3]:
+                    fine_reason = st.text_input("سبب الغرامة")
+
+                add_fine = st.form_submit_button(
+                    "تثبيت الغرامة على المندوب",
+                    type="primary",
+                    use_container_width=True,
+                )
+            if add_fine:
+                if int(fine_amount) <= 0:
+                    st.error("أدخل مبلغًا أكبر من صفر لتثبيت الغرامة.")
+                elif not fine_reason.strip():
+                    st.error("اكتب سبب الغرامة قبل تثبيتها.")
+                else:
+                    st.session_state.accounting_fines.append({
+                        "id": secrets.token_hex(8),
+                        "driver": fine_driver,
+                        "amount": int(fine_amount),
+                        "reason": fine_reason.strip(),
+                        "date": fine_date,
+                    })
+                    st.success(f"تم تثبيت الغرامة على المندوب {fine_driver}.")
+
+            fine_entries = st.session_state.accounting_fines
+            if fine_entries:
+                sorted_fines = sorted(
+                    fine_entries,
+                    key=lambda entry: (entry["date"], entry["driver"]),
+                    reverse=True,
+                )
+                fine_total = sum(int(entry["amount"]) for entry in fine_entries)
+                fine_driver_count = len({entry["driver"] for entry in fine_entries})
+                fine_metrics = st.columns(3)
+                fine_metrics[0].metric("عدد الغرامات", f"{len(fine_entries):,}")
+                fine_metrics[1].metric("المندوبون", f"{fine_driver_count:,}")
+                fine_metrics[2].metric("إجمالي الغرامات", f"{fine_total:,} د.ع")
+
+                fine_frame = pd.DataFrame([
+                    {
+                        "التاريخ": entry["date"].strftime("%Y%m%d"),
+                        "المندوب": entry["driver"],
+                        "سبب الغرامة": entry["reason"],
+                        "المبلغ (د.ع)": int(entry["amount"]),
+                    }
+                    for entry in sorted_fines
+                ])
+                st.markdown("#### تفاصيل الغرامات المسجلة")
+                st.dataframe(
+                    fine_frame.style.format({"المبلغ (د.ع)": "{:,.0f}"}),
+                    use_container_width=True,
+                    hide_index=True,
+                )
+
+                fine_summary = (
+                    fine_frame.groupby("المندوب", as_index=False)
+                    .agg({
+                        "التاريخ": "size",
+                        "المبلغ (د.ع)": "sum",
+                    })
+                    .rename(columns={
+                        "التاريخ": "عدد الغرامات",
+                        "المبلغ (د.ع)": "إجمالي الغرامات (د.ع)",
+                    })
+                )
+                st.markdown("#### الإجمالي حسب المندوب")
+                st.dataframe(
+                    fine_summary.style.format({
+                        "عدد الغرامات": "{:,.0f}",
+                        "إجمالي الغرامات (د.ع)": "{:,.0f}",
+                    }),
+                    use_container_width=True,
+                    hide_index=True,
+                )
+
+                fine_ids = [entry["id"] for entry in sorted_fines]
+                fine_by_id = {entry["id"]: entry for entry in sorted_fines}
+                delete_cols = st.columns([4, 1])
+                with delete_cols[0]:
+                    selected_fine_id = st.selectbox(
+                        "اختر غرامة لحذفها",
+                        options=fine_ids,
+                        format_func=lambda fine_id: (
+                            f"{fine_by_id[fine_id]['date']} — "
+                            f"{fine_by_id[fine_id]['driver']} — "
+                            f"{int(fine_by_id[fine_id]['amount']):,} د.ع"
+                        ),
+                        key="accounting_fine_to_delete",
+                    )
+                with delete_cols[1]:
+                    if st.button(
+                        "حذف الغرامة المحددة",
+                        key="delete_accounting_fine",
+                        use_container_width=True,
+                    ):
+                        st.session_state.accounting_fines = [
+                            entry
+                            for entry in fine_entries
+                            if entry["id"] != selected_fine_id
+                        ]
+                        st.rerun()
+
+                if REPORTLAB_AVAILABLE:
+                    from fines_report import fines_report_pdf_bytes
+
+                    fine_report_date = date.today()
+                    fine_company = st.session_state.get("accounting_company_name", "")
+                    fine_pdf = fines_report_pdf_bytes(
+                        fine_entries,
+                        fine_report_date,
+                        fine_company,
+                    )
+                    st.download_button(
+                        "تنزيل كشف الغرامات التفصيلي PDF",
+                        data=fine_pdf,
+                        file_name=f"كشف_الغرامات_{fine_report_date:%Y%m%d}.pdf",
+                        mime="application/pdf",
+                        use_container_width=True,
+                        type="primary",
+                        key="download_fines_report",
+                    )
+                else:
+                    st.warning("تنزيل كشف PDF يحتاج حزمة reportlab.")
+            else:
+                st.info("لا توجد غرامات مسجلة بعد.")
+
+    with tab_profit:
+        render_tab_intro(
+            6,
             "ملخص الأرباح",
             "أدخل أجرة البطاقة والمصاريف الإضافية لمتابعة الإيرادات وصافي الربح.",
             "د.ع",
@@ -3837,7 +3995,7 @@ def render_accounting_page():
             total_cards = int(profit_summary["عدد الطلبات"].sum())
             driver_wages = int(profit_summary["المبلغ"].sum())
 
-            card_fee_col, transport_col, fines_col = st.columns(3)
+            card_fee_col, transport_col = st.columns(2)
             with card_fee_col:
                 card_fee = st.number_input(
                     "أجرة البطاقة الواحدة (د.ع)",
@@ -3859,15 +4017,10 @@ def render_accounting_page():
                     step=1000,
                     key="profit_vehicle_transport",
                 )
-            with fines_col:
-                fines = st.number_input(
-                    "الغرامات (د.ع)",
-                    min_value=0,
-                    value=0,
-                    step=1000,
-                    key="profit_fines",
-                )
-
+            fines = sum(
+                int(entry["amount"])
+                for entry in st.session_state.accounting_fines
+            )
             total_deductions = driver_wages + int(vehicle_transport) + int(fines)
             net_profit = int(gross_revenue) - total_deductions
             profit_margin = (
@@ -3885,7 +4038,7 @@ def render_accounting_page():
                 unsafe_allow_html=True,
             )
 
-            metric_cols = st.columns(4)
+            metric_cols = st.columns(5)
             metric_cols[0].metric(
                 "الإيرادات الكلية",
                 f"{int(gross_revenue):,} د.ع",
@@ -3893,11 +4046,9 @@ def render_accounting_page():
                 delta_color="off",
             )
             metric_cols[1].metric("أجور المندوبين", f"{driver_wages:,} د.ع")
-            metric_cols[2].metric(
-                "النقل والغرامات",
-                f"{int(vehicle_transport) + int(fines):,} د.ع",
-            )
-            metric_cols[3].metric("هامش الربح", f"{profit_margin:.1f}%")
+            metric_cols[2].metric("أجور نقل السيارة", f"{int(vehicle_transport):,} د.ع")
+            metric_cols[3].metric("الغرامات", f"{int(fines):,} د.ع")
+            metric_cols[4].metric("هامش الربح", f"{profit_margin:.1f}%")
 
             st.caption(
                 f"احتُسبت أجور {len(profit_summary):,} مندوبًا ({total_cards:,} بطاقة) حسب الأقسام والتسعيرات الحالية."
