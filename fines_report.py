@@ -95,6 +95,11 @@ def fines_report_pdf_bytes(
         fontName=font_bold,
         alignment=TA_RIGHT,
     )
+    reason_style = ParagraphStyle(
+        "FineReportReason",
+        parent=cell_style,
+        alignment=TA_RIGHT,
+    )
     total_style = ParagraphStyle(
         "FineReportTotal",
         parent=cell_style,
@@ -104,9 +109,9 @@ def fines_report_pdf_bytes(
     total_amount = sum(int(entry["amount"]) for entry in fine_entries)
     detail_rows = [[
         _paragraph("مبلغ الغرامة (د.ع)", header_style),
-        _paragraph("سبب الغرامة", header_style),
         _paragraph("المندوب", header_style),
         _paragraph("التاريخ", header_style),
+        _paragraph("سبب الغرامة", header_style),
     ]]
     summary_by_driver: dict[str, dict[str, int]] = {}
     for entry in fine_entries:
@@ -117,9 +122,9 @@ def fines_report_pdf_bytes(
             fine_date = date.fromisoformat(str(fine_date))
         detail_rows.append([
             _paragraph(f"{amount:,}", cell_style),
-            _paragraph(entry["reason"], cell_style),
             _paragraph(driver, driver_style),
             _paragraph(format_pdf_date(fine_date), cell_style),
+            _paragraph(entry["reason"], reason_style),
         ])
         driver_summary = summary_by_driver.setdefault(
             driver, {"count": 0, "amount": 0}
@@ -130,12 +135,12 @@ def fines_report_pdf_bytes(
     detail_rows.append([
         _paragraph(f"{total_amount:,}", total_style),
         "",
-        _paragraph("إجمالي الغرامات", total_style),
         "",
+        _paragraph("إجمالي الغرامات", total_style),
     ])
     details_table = LongTable(
         detail_rows,
-        colWidths=[120, 400, 170, 95],
+        colWidths=[120, 160, 100, 405],
         repeatRows=1,
         hAlign="CENTER",
     )

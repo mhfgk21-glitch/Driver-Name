@@ -3843,7 +3843,7 @@ def render_accounting_page():
                 st.session_state.accounting_rows["المندوب"].drop_duplicates().tolist()
             )
             with st.form("accounting_fine_form", clear_on_submit=True):
-                fine_cols = st.columns([1.2, 1, 1.2, 2])
+                fine_cols = st.columns([1.2, 1, 1.2, 2.5])
                 with fine_cols[0]:
                     fine_driver = st.selectbox("المندوب", driver_names)
                 with fine_cols[1]:
@@ -3856,7 +3856,7 @@ def render_accounting_page():
                 with fine_cols[2]:
                     fine_date = st.date_input("تاريخ الغرامة", value=date.today())
                 with fine_cols[3]:
-                    fine_reason = st.text_input("سبب الغرامة")
+                    fine_reason = st.text_input("سبب الغرامة (إلزامي)")
 
                 add_fine = st.form_submit_button(
                     "تثبيت الغرامة على المندوب",
@@ -3894,9 +3894,9 @@ def render_accounting_page():
 
                 fine_frame = pd.DataFrame([
                     {
-                        "التاريخ": entry["date"].strftime("%Y%m%d"),
-                        "المندوب": entry["driver"],
                         "سبب الغرامة": entry["reason"],
+                        "المندوب": entry["driver"],
+                        "التاريخ": entry["date"].strftime("%Y%m%d"),
                         "المبلغ (د.ع)": int(entry["amount"]),
                     }
                     for entry in sorted_fines
@@ -3904,6 +3904,12 @@ def render_accounting_page():
                 st.markdown("#### تفاصيل الغرامات المسجلة")
                 st.dataframe(
                     fine_frame.style.format({"المبلغ (د.ع)": "{:,.0f}"}),
+                    column_config={
+                        "سبب الغرامة": st.column_config.TextColumn(
+                            "سبب الغرامة",
+                            width="large",
+                        ),
+                    },
                     use_container_width=True,
                     hide_index=True,
                 )
@@ -3939,7 +3945,8 @@ def render_accounting_page():
                         format_func=lambda fine_id: (
                             f"{fine_by_id[fine_id]['date']} — "
                             f"{fine_by_id[fine_id]['driver']} — "
-                            f"{int(fine_by_id[fine_id]['amount']):,} د.ع"
+                            f"{int(fine_by_id[fine_id]['amount']):,} د.ع — "
+                            f"{fine_by_id[fine_id]['reason']}"
                         ),
                         key="accounting_fine_to_delete",
                     )
