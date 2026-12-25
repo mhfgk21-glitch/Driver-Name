@@ -492,20 +492,20 @@ st.markdown("""
     --surface-hover: #f6f9fc;
     --text-color: #495057;
     --text-color-secondary: #6c757d;
-    --primary-color: #532BFD;
+    --primary-color: #0f766e;
     --primary-color-text: #ffffff;
-    --primary-50: #f7f7fe;
-    --primary-100: #dadafc;
-    --primary-200: #bcbdf9;
-    --primary-300: #9ea0f6;
-    --primary-400: #8183f4;
-    --primary-500: #532BFD;
-    --primary-600: #5457cd;
-    --primary-700: #4547a9;
-    --primary-800: #363885;
-    --primary-900: #282960;
+    --primary-50: #f0fdfa;
+    --primary-100: #ccfbf1;
+    --primary-200: #99f6e4;
+    --primary-300: #5eead4;
+    --primary-400: #2dd4bf;
+    --primary-500: #14b8a6;
+    --primary-600: #0f766e;
+    --primary-700: #115e59;
+    --primary-800: #134e4a;
+    --primary-900: #042f2e;
     --border-radius: 6px;
-    --focus-ring: 0 0 0 0.2rem #C7D2FE;
+    --focus-ring: 0 0 0 0.2rem #99f6e4;
     --maskbg: rgba(0, 0, 0, 0.4);
 }
 
@@ -767,10 +767,10 @@ body, .stApp {
 .stTabs [aria-selected="true"] {
     isolation: isolate;
     border-radius: 999px !important;
-    background: linear-gradient(135deg, #78884a, #53622d) !important;
+    background: linear-gradient(135deg, #0f766e, #115e59) !important;
     color: white !important;
     font-weight: 800;
-    box-shadow: 0 4px 12px rgba(83, 98, 45, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+    box-shadow: 0 4px 12px rgba(15, 118, 110, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.24);
     transition: color 0.22s ease, background 0.22s ease, box-shadow 0.22s ease, transform 0.22s ease;
 }
 
@@ -965,6 +965,169 @@ body, .stApp {
     color: #be123c;
 }
 
+.profit-result.is-zero {
+    border-color: #fde68a;
+    background: linear-gradient(120deg, #fffbeb, #fefce8);
+    box-shadow: 0 8px 24px rgba(180, 83, 9, 0.07);
+}
+
+.profit-result.is-zero .profit-result-value {
+    color: #a16207;
+}
+
+.profit-result-inner {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+}
+
+.profit-result-icon {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    flex: 0 0 48px;
+    border: 1px solid rgba(4, 120, 87, 0.16);
+    border-radius: 15px;
+    background: rgba(255, 255, 255, 0.72);
+    color: #047857;
+    font-size: 1.25rem;
+}
+
+.profit-result.is-negative .profit-result-icon {
+    border-color: rgba(190, 24, 93, 0.16);
+    color: #be123c;
+}
+
+.profit-result.is-zero .profit-result-icon {
+    border-color: rgba(180, 83, 9, 0.18);
+    color: #a16207;
+}
+
+.profit-section-heading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 14px;
+    color: var(--ink);
+    font-size: 0.93rem;
+    font-weight: 900;
+}
+
+.profit-section-heading .pi {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    background: #e6fffb;
+    color: #0f766e;
+    font-size: 0.95rem;
+}
+
+.st-key-profit_revenue_panel,
+.st-key-profit_expense_panel {
+    height: 100%;
+    box-sizing: border-box;
+    padding: 18px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: linear-gradient(145deg, #ffffff, #f8fffe);
+    box-shadow: 0 8px 20px rgba(23, 32, 51, 0.045);
+}
+
+.st-key-profit_revenue_panel {
+    border-color: #bdebe4;
+    background: linear-gradient(145deg, #f0fdfa, #ffffff 78%);
+}
+
+.st-key-profit_expense_panel {
+    border-color: #e6dfcf;
+    background: linear-gradient(145deg, #fffdf8, #ffffff 78%);
+}
+
+.st-key-profit_expense_panel .profit-section-heading .pi {
+    background: #fff3d6;
+    color: #b45309;
+}
+
+.st-key-profit_revenue_panel [data-testid="stCaptionContainer"] {
+    margin-top: 8px;
+    padding: 7px 9px;
+    border-radius: 9px;
+    background: rgba(204, 251, 241, 0.56);
+    color: #0f766e;
+}
+
+.st-key-profit_revenue_panel [data-baseweb="input"] > div,
+.st-key-profit_expense_panel [data-baseweb="input"] > div {
+    border-radius: 11px;
+}
+
+.st-key-profit_metrics_primary [data-testid="stHorizontalBlock"],
+.st-key-profit_metrics_expenses [data-testid="stHorizontalBlock"] {
+    display: grid !important;
+    gap: 12px;
+}
+
+.st-key-profit_metrics_primary [data-testid="stHorizontalBlock"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.st-key-profit_metrics_expenses [data-testid="stHorizontalBlock"] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.st-key-profit_metrics_primary [data-testid="stColumn"],
+.st-key-profit_metrics_expenses [data-testid="stColumn"] {
+    width: auto !important;
+    min-width: 0 !important;
+    flex: initial !important;
+}
+
+.st-key-profit_metrics_primary [data-testid="stMetric"],
+.st-key-profit_metrics_expenses [data-testid="stMetric"] {
+    height: 100%;
+    box-sizing: border-box;
+    padding: 15px 16px;
+    border: 1px solid var(--line);
+    border-radius: 15px;
+    background: var(--surface);
+    box-shadow: 0 5px 16px rgba(23, 32, 51, 0.045);
+}
+
+.st-key-profit_metric_revenue [data-testid="stMetric"] {
+    border-color: #9ee6dd;
+    background: linear-gradient(145deg, #f0fdfa, #ffffff);
+}
+
+.st-key-profit_metric_wages [data-testid="stMetric"] {
+    border-color: #bfdbfe;
+    background: linear-gradient(145deg, #eff6ff, #ffffff);
+}
+
+.st-key-profit_metric_total_expenses [data-testid="stMetric"] {
+    border-color: #fed7aa;
+    background: linear-gradient(145deg, #fff7ed, #ffffff);
+}
+
+.st-key-profit_metric_mail [data-testid="stMetric"],
+.st-key-profit_metric_return [data-testid="stMetric"] {
+    border-color: #fde68a;
+    background: #fffbeb;
+}
+
+.st-key-profit_metric_special [data-testid="stMetric"] {
+    border-color: #ddd6fe;
+    background: #faf5ff;
+}
+
+.st-key-profit_metric_fines [data-testid="stMetric"] {
+    border-color: #fecdd3;
+    background: #fff1f2;
+}
+
 .stApp:has(.theme-dark-marker) .profit-intro {
     border-color: #315d5a;
     background: linear-gradient(115deg, #173b3b, #172033 72%);
@@ -984,9 +1147,85 @@ body, .stApp {
     background: linear-gradient(120deg, #3b1e2b, #33251f);
 }
 
+.stApp:has(.theme-dark-marker) .profit-result.is-zero {
+    border-color: #775d22;
+    background: linear-gradient(120deg, #3c321a, #2f2b20);
+}
+
 .stApp:has(.theme-dark-marker) .profit-result-label {
     color: #cbd5e1;
 }
+
+.stApp:has(.theme-dark-marker) .profit-result-icon {
+    border-color: #216b57;
+    background: #173b3b;
+    color: #99f6e4;
+}
+
+.stApp:has(.theme-dark-marker) .profit-result.is-negative .profit-result-icon {
+    border-color: #7f3345;
+    background: #3b1e2b;
+    color: #fda4af;
+}
+
+.stApp:has(.theme-dark-marker) .profit-result.is-zero .profit-result-icon {
+    border-color: #775d22;
+    background: #3c321a;
+    color: #fde68a;
+}
+
+.stApp:has(.theme-dark-marker) .profit-result.is-zero .profit-result-value {
+    color: #fde68a;
+}
+
+.stApp:has(.theme-dark-marker) .profit-section-heading {
+    color: #e5e7eb;
+}
+
+.stApp:has(.theme-dark-marker) .profit-section-heading .pi {
+    background: #164e4a;
+    color: #99f6e4;
+}
+
+.stApp:has(.theme-dark-marker) .st-key-profit_revenue_panel,
+.stApp:has(.theme-dark-marker) .st-key-profit_expense_panel {
+    border-color: #334155;
+    background: linear-gradient(145deg, #172033, #1e293b);
+    box-shadow: none;
+}
+
+.stApp:has(.theme-dark-marker) .st-key-profit_revenue_panel {
+    border-color: #216b57;
+}
+
+.stApp:has(.theme-dark-marker) .st-key-profit_expense_panel {
+    border-color: #6b5733;
+}
+
+.stApp:has(.theme-dark-marker) .st-key-profit_expense_panel .profit-section-heading .pi {
+    background: #47381f;
+    color: #fde68a;
+}
+
+.stApp:has(.theme-dark-marker) .st-key-profit_revenue_panel [data-testid="stCaptionContainer"] {
+    background: rgba(45, 212, 191, 0.1);
+    color: #99f6e4;
+}
+
+.stApp:has(.theme-dark-marker) .st-key-profit_metrics_primary [data-testid="stMetric"],
+.stApp:has(.theme-dark-marker) .st-key-profit_metrics_expenses [data-testid="stMetric"] {
+    background: #172033;
+    border-color: #334155;
+    box-shadow: none;
+}
+
+.stApp:has(.theme-dark-marker) .st-key-profit_metric_revenue [data-testid="stMetric"] { border-color: #216b57; background: #123b34; }
+.stApp:has(.theme-dark-marker) .st-key-profit_metric_wages [data-testid="stMetric"] { border-color: #315d87; background: #172d45; }
+.stApp:has(.theme-dark-marker) .st-key-profit_metric_total_expenses [data-testid="stMetric"] { border-color: #7a5b2b; background: #3c301e; }
+.stApp:has(.theme-dark-marker) .st-key-profit_metric_mail [data-testid="stMetric"],
+.stApp:has(.theme-dark-marker) .st-key-profit_metric_return [data-testid="stMetric"] { border-color: #775d22; background: #3c321a; }
+.stApp:has(.theme-dark-marker) .st-key-profit_metric_special [data-testid="stMetric"] { border-color: #624b8c; background: #2d243f; }
+.stApp:has(.theme-dark-marker) .st-key-profit_metric_fines [data-testid="stMetric"] { border-color: #7f3345; background: #3b1e2b; }
 
 @keyframes tab-panel-enter {
     from {
@@ -1195,6 +1434,26 @@ body, .stApp {
     border-color: #8dc5bf;
     color: var(--brand-dark);
     box-shadow: 0 6px 18px rgba(15, 118, 110, 0.14);
+}
+
+.stButton > button[kind="primary"],
+.stDownloadButton > button[kind="primary"],
+.stButton > button[data-testid="stBaseButton-primary"],
+.stDownloadButton > button[data-testid="stBaseButton-primary"] {
+    border-color: #0f766e !important;
+    background: linear-gradient(135deg, #0f766e, #115e59) !important;
+    color: #ffffff !important;
+    box-shadow: 0 5px 14px rgba(15, 118, 110, 0.18);
+}
+
+.stButton > button[kind="primary"]:hover,
+.stDownloadButton > button[kind="primary"]:hover,
+.stButton > button[data-testid="stBaseButton-primary"]:hover,
+.stDownloadButton > button[data-testid="stBaseButton-primary"]:hover {
+    border-color: #0b5f5a !important;
+    background: linear-gradient(135deg, #0b6861, #0f4f4b) !important;
+    color: #ffffff !important;
+    box-shadow: 0 8px 18px rgba(15, 118, 110, 0.25);
 }
 
 .result-box {
@@ -2372,7 +2631,7 @@ hr { border-color: var(--line) !important; }
 }
 
 .stButton > button:focus, .stDownloadButton > button:focus {
-    box-shadow: 0 0 0 0.18rem rgba(83, 43, 253, 0.2) !important;
+    box-shadow: 0 0 0 0.18rem rgba(45, 212, 191, 0.32) !important;
 }
 
 .app-footer {
@@ -2423,6 +2682,15 @@ hr { border-color: var(--line) !important; }
         height: 16px;
         flex-basis: 16px;
     }
+    .profit-result { padding: 16px; border-radius: 14px; }
+    .profit-result-inner { gap: 10px; }
+    .profit-result-icon { width: 42px; height: 42px; flex-basis: 42px; border-radius: 13px; }
+    .st-key-profit_revenue_panel,
+    .st-key-profit_expense_panel { padding: 14px; border-radius: 15px; }
+    .st-key-profit_metrics_primary [data-testid="stHorizontalBlock"] { grid-template-columns: 1fr; }
+    .st-key-profit_metrics_expenses [data-testid="stHorizontalBlock"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .st-key-profit_metrics_primary [data-testid="stMetric"],
+    .st-key-profit_metrics_expenses [data-testid="stMetric"] { padding: 12px; border-radius: 13px; }
     .upload-label { min-height: 38px; font-size: 0.82rem; }
     [data-testid="stFileUploader"] section { height: 104px; padding: 8px; }
     .app-topbar { gap: 6px; padding: 8px; overflow-x: auto; }
@@ -2575,7 +2843,7 @@ hr { border-color: var(--line) !important; }
 
 .stApp:has(.theme-dark-marker) .stTabs [aria-selected="true"] {
     border-radius: 999px !important;
-    background: linear-gradient(135deg, #78884a, #53622d) !important;
+    background: linear-gradient(135deg, #0f766e, #115e59) !important;
     color: #ffffff !important;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
@@ -3564,7 +3832,7 @@ def render_accounting_page():
         unsafe_allow_html=True,
     )
 
-    def render_tab_intro(step, title, description, icon):
+    def render_tab_intro(step, title, description, icon_class):
         st.markdown(
             f"""<div class="accounting-panel-intro" dir="rtl">
                 <span class="accounting-panel-step">{step:02d}</span>
@@ -3572,7 +3840,7 @@ def render_accounting_page():
                     <h3>{title}</h3>
                     <p>{description}</p>
                 </div>
-                <span class="accounting-panel-icon" aria-hidden="true">{icon}</span>
+                <span class="accounting-panel-icon" aria-hidden="true"><i class="{icon_class}"></i></span>
             </div>""",
             unsafe_allow_html=True,
         )
@@ -3590,7 +3858,7 @@ def render_accounting_page():
             1,
             "رفع كشف Excel",
             "حمّل ملف المحاسبة لمراجعة الوصولات واحتساب مستحقات المندوبين.",
-            "⇧",
+            "pi pi-file-import",
         )
         uploaded = st.file_uploader(
             "ارفع كشف Excel المحاسبة",
@@ -3633,7 +3901,7 @@ def render_accounting_page():
             2,
             "تقسيم المندوبين",
             "حدّد القسم لكل مندوب لتطبيق التسعيرة الصحيحة على طلباته.",
-            "👥",
+            "pi pi-users",
         )
         if st.session_state.accounting_rows is None:
             st.info("ارفع كشف Excel أولًا.")
@@ -3679,7 +3947,7 @@ def render_accounting_page():
             3,
             "تسعيرات الأقسام",
             "اضبط أجرة الطلب للمركز والقضاء أو التسعيرة الخاصة، ثم احفظها لتحديث الحسابات.",
-            "د.ع",
+            "pi pi-tags",
         )
         st.markdown("### تسعيرة الأقسام")
         st.caption(
@@ -3747,7 +4015,7 @@ def render_accounting_page():
             4,
             "المحاسبة والطباعة",
             "راجع ملخص المستحقات، ثم نزّل كشفًا لمندوب محدد أو كشفًا شاملًا للطباعة.",
-            "▤",
+            "pi pi-print",
         )
         if st.session_state.accounting_rows is None:
             st.info("ارفع كشف Excel أولًا.")
@@ -3859,7 +4127,7 @@ def render_accounting_page():
             5,
             "الغرامات",
             "سجّل غرامات المندوبين مع السبب والتاريخ، ثم نزّل كشفًا تفصيليًا عند الحاجة.",
-            "!",
+            "pi pi-exclamation-triangle",
         )
         if st.session_state.accounting_rows is None:
             st.info("ارفع كشف Excel أولًا لتحديد المندوب وتسجيل الغرامة عليه.")
@@ -4017,7 +4285,7 @@ def render_accounting_page():
             6,
             "ملخص الأرباح",
             "أدخل أجرة البطاقة والمصاريف الإضافية لمتابعة الإيرادات وصافي الربح.",
-            "د.ع",
+            "pi pi-chart-line",
         )
 
         if st.session_state.accounting_rows is None:
@@ -4027,20 +4295,6 @@ def render_accounting_page():
             total_cards = int(profit_summary["عدد الطلبات"].sum())
             driver_wages = int(profit_summary["المبلغ"].sum())
 
-            card_fee_col, mail_transport_col, return_transport_col, special_expenses_col = st.columns(4)
-            with card_fee_col:
-                card_fee = st.number_input(
-                    "أجرة البطاقة الواحدة (د.ع)",
-                    min_value=0,
-                    value=0,
-                    step=250,
-                    key="profit_card_fee",
-                    help="تُضرب أجرة البطاقة في إجمالي عدد البطايق لحساب المبلغ الكلي للإيرادات.",
-                )
-                gross_revenue = total_cards * int(card_fee)
-                st.caption(
-                    f"عدد البطايق: {total_cards:,} بطاقة | المبلغ الكلي للإيرادات: {gross_revenue:,} د.ع"
-                )
             # Preserve a value already entered in the previous single transport field.
             if (
                 "profit_vehicle_transport_mail" not in st.session_state
@@ -4049,31 +4303,58 @@ def render_accounting_page():
                 st.session_state.profit_vehicle_transport_mail = int(
                     st.session_state.profit_vehicle_transport
                 )
-            with mail_transport_col:
-                mail_transport = st.number_input(
-                    "أجور نقل السيارة — البريد (د.ع)",
-                    min_value=0,
-                    value=0,
-                    step=1000,
-                    key="profit_vehicle_transport_mail",
-                )
-            with return_transport_col:
-                return_transport = st.number_input(
-                    "أجور نقل السيارة — الراجع (د.ع)",
-                    min_value=0,
-                    value=0,
-                    step=1000,
-                    key="profit_vehicle_transport_return",
-                )
-            with special_expenses_col:
-                special_expenses = st.number_input(
-                    "مصروفات خاصة (د.ع)",
-                    min_value=0,
-                    value=0,
-                    step=1000,
-                    key="profit_special_expenses",
-                    help="أي مصروفات إضافية لا تدخل ضمن أجور المندوبين أو نقل السيارة أو الغرامات.",
-                )
+
+            revenue_col, expenses_col = st.columns([1.1, 2.9])
+            with revenue_col:
+                with st.container(key="profit_revenue_panel"):
+                    st.markdown(
+                        "<div class='profit-section-heading'><i class='pi pi-wallet'></i><span>إعداد الإيرادات</span></div>",
+                        unsafe_allow_html=True,
+                    )
+                    card_fee = st.number_input(
+                        "أجرة البطاقة الواحدة (د.ع)",
+                        min_value=0,
+                        value=0,
+                        step=250,
+                        key="profit_card_fee",
+                        help="تُضرب أجرة البطاقة في إجمالي عدد البطايق لحساب المبلغ الكلي للإيرادات.",
+                    )
+                    gross_revenue = total_cards * int(card_fee)
+                    st.caption(
+                        f"عدد البطايق: {total_cards:,} بطاقة | الإيرادات: {gross_revenue:,} د.ع"
+                    )
+            with expenses_col:
+                with st.container(key="profit_expense_panel"):
+                    st.markdown(
+                        "<div class='profit-section-heading'><i class='pi pi-receipt'></i><span>مصاريف التشغيل</span></div>",
+                        unsafe_allow_html=True,
+                    )
+                    mail_transport_col, return_transport_col, special_expenses_col = st.columns(3)
+                    with mail_transport_col:
+                        mail_transport = st.number_input(
+                            "نقل السيارة — البريد (د.ع)",
+                            min_value=0,
+                            value=0,
+                            step=1000,
+                            key="profit_vehicle_transport_mail",
+                        )
+                    with return_transport_col:
+                        return_transport = st.number_input(
+                            "نقل السيارة — الراجع (د.ع)",
+                            min_value=0,
+                            value=0,
+                            step=1000,
+                            key="profit_vehicle_transport_return",
+                        )
+                    with special_expenses_col:
+                        special_expenses = st.number_input(
+                            "مصروفات خاصة (د.ع)",
+                            min_value=0,
+                            value=0,
+                            step=1000,
+                            key="profit_special_expenses",
+                            help="أي مصروفات إضافية لا تدخل ضمن أجور المندوبين أو نقل السيارة أو الغرامات.",
+                        )
             vehicle_transport = int(mail_transport) + int(return_transport)
             fines = sum(
                 int(entry["amount"])
@@ -4092,28 +4373,66 @@ def render_accounting_page():
                 else 0.0
             )
 
-            result_class = "profit-result is-negative" if net_profit < 0 else "profit-result"
+            if net_profit < 0:
+                result_class = "profit-result is-negative"
+                result_icon = "pi pi-arrow-down-left"
+                result_label = "صافي الخسارة"
+            elif gross_revenue == 0:
+                result_class = "profit-result is-zero"
+                result_icon = "pi pi-info-circle"
+                result_label = "صافي الأرباح المتوقع"
+            else:
+                result_class = "profit-result"
+                result_icon = "pi pi-chart-line"
+                result_label = "صافي الأرباح"
             st.markdown(
                 f"""<div class="{result_class}">
-                    <div class="profit-result-label">صافي الأرباح</div>
-                    <div class="profit-result-value">{net_profit:,.0f} د.ع</div>
+                    <div class="profit-result-inner">
+                        <span class="profit-result-icon" aria-hidden="true"><i class="{result_icon}"></i></span>
+                        <div>
+                            <div class="profit-result-label">{result_label}</div>
+                            <div class="profit-result-value">{net_profit:,.0f} د.ع</div>
+                        </div>
+                    </div>
                 </div>""",
                 unsafe_allow_html=True,
             )
 
-            metric_cols = st.columns(7)
-            metric_cols[0].metric(
-                "الإيرادات الكلية",
-                f"{int(gross_revenue):,} د.ع",
-                delta=f"{total_cards:,} بطاقة × {int(card_fee):,} د.ع",
-                delta_color="off",
+            st.markdown(
+                "<div class='profit-section-heading'><i class='pi pi-chart-bar'></i><span>ملخص الأداء المالي</span></div>",
+                unsafe_allow_html=True,
             )
-            metric_cols[1].metric("أجور المندوبين", f"{driver_wages:,} د.ع")
-            metric_cols[2].metric("نقل البريد", f"{int(mail_transport):,} د.ع")
-            metric_cols[3].metric("نقل الراجع", f"{int(return_transport):,} د.ع")
-            metric_cols[4].metric("مصروفات خاصة", f"{int(special_expenses):,} د.ع")
-            metric_cols[5].metric("الغرامات", f"{int(fines):,} د.ع")
-            metric_cols[6].metric("هامش الربح", f"{profit_margin:.1f}%")
+            with st.container(key="profit_metrics_primary"):
+                primary_metrics = st.columns(3)
+                with primary_metrics[0]:
+                    with st.container(key="profit_metric_revenue"):
+                        st.metric(
+                            "الإيرادات الكلية",
+                            f"{int(gross_revenue):,} د.ع",
+                            delta=f"{total_cards:,} بطاقة × {int(card_fee):,} د.ع",
+                            delta_color="off",
+                        )
+                with primary_metrics[1]:
+                    with st.container(key="profit_metric_wages"):
+                        st.metric("أجور المندوبين", f"{driver_wages:,} د.ع")
+                with primary_metrics[2]:
+                    with st.container(key="profit_metric_total_expenses"):
+                        st.metric("إجمالي الخصومات", f"{total_deductions:,} د.ع")
+
+            with st.container(key="profit_metrics_expenses"):
+                expense_metrics = st.columns(4)
+                with expense_metrics[0]:
+                    with st.container(key="profit_metric_mail"):
+                        st.metric("نقل البريد", f"{int(mail_transport):,} د.ع")
+                with expense_metrics[1]:
+                    with st.container(key="profit_metric_return"):
+                        st.metric("نقل الراجع", f"{int(return_transport):,} د.ع")
+                with expense_metrics[2]:
+                    with st.container(key="profit_metric_special"):
+                        st.metric("مصروفات خاصة", f"{int(special_expenses):,} د.ع")
+                with expense_metrics[3]:
+                    with st.container(key="profit_metric_fines"):
+                        st.metric("الغرامات", f"{int(fines):,} د.ع")
 
             st.caption(
                 f"احتُسبت أجور {len(profit_summary):,} مندوبًا ({total_cards:,} بطاقة) حسب الأقسام والتسعيرات الحالية."
