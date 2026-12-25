@@ -41,13 +41,18 @@ def profit_report_pdf_bytes(
     report_date: date,
     company_name: str = "",
     card_fee: int | None = None,
+    vehicle_transport_return: int = 0,
+    special_expenses: int = 0,
 ) -> bytes:
     total_cards = int(driver_summary["عدد الطلبات"].sum())
     driver_wages = int(driver_summary["المبلغ"].sum())
     gross_revenue = int(gross_revenue)
-    vehicle_transport = int(vehicle_transport)
+    vehicle_transport_mail = int(vehicle_transport)
+    vehicle_transport_return = int(vehicle_transport_return)
+    vehicle_transport = vehicle_transport_mail + vehicle_transport_return
+    special_expenses = int(special_expenses)
     fines = int(fines)
-    net_profit = gross_revenue - driver_wages - vehicle_transport - fines
+    net_profit = gross_revenue - driver_wages - vehicle_transport - special_expenses - fines
     profit_margin = net_profit / gross_revenue * 100 if gross_revenue else 0.0
 
     font_regular, font_bold = register_arabic_print_fonts()
@@ -152,9 +157,11 @@ def profit_report_pdf_bytes(
     financial_rows.extend([
         [_paragraph(f"{gross_revenue:,}", cell_style), _paragraph("الإيرادات الكلية", cell_bold_style)],
         [_paragraph(f"- {driver_wages:,}", cell_style), _paragraph("أجور المندوبين", cell_bold_style)],
-        [_paragraph(f"- {vehicle_transport:,}", cell_style), _paragraph("أجور نقل السيارة", cell_bold_style)],
+        [_paragraph(f"- {vehicle_transport_mail:,}", cell_style), _paragraph("أجور نقل السيارة — البريد", cell_bold_style)],
+        [_paragraph(f"- {vehicle_transport_return:,}", cell_style), _paragraph("أجور نقل السيارة — الراجع", cell_bold_style)],
+        [_paragraph(f"- {special_expenses:,}", cell_style), _paragraph("مصروفات خاصة", cell_bold_style)],
         [_paragraph(f"- {fines:,}", cell_style), _paragraph("الغرامات", cell_bold_style)],
-        [_paragraph(f"- {driver_wages + vehicle_transport + fines:,}", cell_style), _paragraph("إجمالي الخصومات", cell_bold_style)],
+        [_paragraph(f"- {driver_wages + vehicle_transport + special_expenses + fines:,}", cell_style), _paragraph("إجمالي الخصومات", cell_bold_style)],
         [_paragraph(f"{net_profit:,}", cell_bold_style), _paragraph("صافي الأرباح", cell_bold_style)],
         [_paragraph(f"{profit_margin:.1f}%", cell_bold_style), _paragraph("هامش الربح", cell_bold_style)],
     ])

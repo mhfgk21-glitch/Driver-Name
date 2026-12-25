@@ -64,7 +64,15 @@ class ProfitReportTests(unittest.TestCase):
         ])
 
         pdf = profit_report_pdf_bytes(
-            summary, 50000, 5000, 0, date(2026, 12, 6), "شركة تجريبية", card_fee=2000
+            summary,
+            50000,
+            5000,
+            0,
+            date(2026, 12, 6),
+            "شركة تجريبية",
+            card_fee=2000,
+            vehicle_transport_return=1250,
+            special_expenses=2000,
         )
 
         self.assertTrue(pdf.startswith(b"%PDF-"))

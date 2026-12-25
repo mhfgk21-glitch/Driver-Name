@@ -73,8 +73,9 @@ if "show_user_management" not in st.session_state:
 if "current_page" not in st.session_state:
     st.session_state.current_page = "home"
 
-DEFAULT_ACCOUNTING_RATES = {"مركز": 1000, "قضاء": 1250}
-ACCOUNTING_RATES_DEFAULTS_VERSION = 2
+ACCOUNTING_SECTIONS = ("مركز", "قضاء", "خاص")
+DEFAULT_ACCOUNTING_RATES = {"مركز": 1000, "قضاء": 1250, "خاص": 0}
+ACCOUNTING_RATES_DEFAULTS_VERSION = 3
 
 if "accounting_assignments" not in st.session_state:
     st.session_state.accounting_assignments = {}
@@ -85,6 +86,12 @@ if st.session_state.get("accounting_rates_defaults_version") != ACCOUNTING_RATES
         st.session_state.accounting_rates = dict(DEFAULT_ACCOUNTING_RATES)
         st.session_state.pop("accounting_center_rate", None)
         st.session_state.pop("accounting_district_rate", None)
+    else:
+        # Keep any prices the user already set, while adding newly available sections.
+        st.session_state.accounting_rates = {
+            section: int(st.session_state.accounting_rates.get(section, default_rate))
+            for section, default_rate in DEFAULT_ACCOUNTING_RATES.items()
+        }
     st.session_state.accounting_rates_defaults_version = ACCOUNTING_RATES_DEFAULTS_VERSION
 if "accounting_rows" not in st.session_state:
     st.session_state.accounting_rows = None
@@ -3615,10 +3622,11 @@ def render_accounting_page():
 
         if st.session_state.accounting_rows is not None:
             rows = st.session_state.accounting_rows
-            c1, c2, c3 = st.columns(3)
+            c1, c2, c3, c4 = st.columns(4)
             c1.metric("المندوبون", f"{rows['المندوب'].nunique():,}")
             c2.metric("الوصولات", f"{len(rows):,}")
             c3.metric("مركز / قضاء", f"{sum(1 for v in st.session_state.accounting_assignments.values() if v == 'مركز')} / {sum(1 for v in st.session_state.accounting_assignments.values() if v == 'قضاء')}")
+            c4.metric("تسعيرة خاصة", f"{sum(1 for v in st.session_state.accounting_assignments.values() if v == 'خاص')}")
 
     with tab_assign:
         render_tab_intro(
@@ -3635,11 +3643,16 @@ def render_accounting_page():
                 st.session_state.accounting_assignments.get(name, "مركز") == "مركز"
                 for name in names
             )
-            district_count = len(names) - center_count
-            assignment_metrics = st.columns(3)
+            district_count = sum(
+                st.session_state.accounting_assignments.get(name, "مركز") == "قضاء"
+                for name in names
+            )
+            special_count = len(names) - center_count - district_count
+            assignment_metrics = st.columns(4)
             assignment_metrics[0].metric("إجمالي المندوبين", f"{len(names):,}")
             assignment_metrics[1].metric("المركز", f"{center_count:,}")
             assignment_metrics[2].metric("القضاء", f"{district_count:,}")
+            assignment_metrics[3].metric("تسعيرة خاصة", f"{special_count:,}")
             st.markdown("#### تحديد قسم كل مندوب")
             changed = False
             for i, name in enumerate(names):
@@ -3649,8 +3662,8 @@ def render_accounting_page():
                 with cols[1]:
                     current = st.session_state.accounting_assignments.get(name, "مركز")
                     new_section = st.selectbox(
-                        "القسم", ["مركز", "قضاء"],
-                        index=0 if current == "مركز" else 1,
+                        "القسم", ACCOUNTING_SECTIONS,
+                        index=ACCOUNTING_SECTIONS.index(current) if current in ACCOUNTING_SECTIONS else 0,
                         key=f"accounting_section_{i}_{hash(name)}",
                         label_visibility="collapsed",
                     )
@@ -3665,12 +3678,12 @@ def render_accounting_page():
         render_tab_intro(
             3,
             "تسعيرات الأقسام",
-            "اضبط أجرة الطلب للمركز والقضاء، ثم احفظها لتحديث الحسابات.",
+            "اضبط أجرة الطلب للمركز والقضاء أو التسعيرة الخاصة، ثم احفظها لتحديث الحسابات.",
             "د.ع",
         )
         st.markdown("### تسعيرة الأقسام")
         st.caption(
-            f"التسعيرة الافتراضية: المركز {DEFAULT_ACCOUNTING_RATES['مركز']:,} د.ع | القضاء {DEFAULT_ACCOUNTING_RATES['قضاء']:,} د.ع"
+            f"التسعيرة الافتراضية: المركز {DEFAULT_ACCOUNTING_RATES['مركز']:,} د.ع | القضاء {DEFAULT_ACCOUNTING_RATES['قضاء']:,} د.ع | الخاصة {DEFAULT_ACCOUNTING_RATES['خاص']:,} د.ع"
         )
         if "accounting_center_rate" not in st.session_state:
             st.session_state.accounting_center_rate = int(
@@ -3680,7 +3693,11 @@ def render_accounting_page():
             st.session_state.accounting_district_rate = int(
                 st.session_state.accounting_rates.get("قضاء", DEFAULT_ACCOUNTING_RATES["قضاء"])
             )
-        rate_cols = st.columns(2)
+        if "accounting_special_rate" not in st.session_state:
+            st.session_state.accounting_special_rate = int(
+                st.session_state.accounting_rates.get("خاص", DEFAULT_ACCOUNTING_RATES["خاص"])
+            )
+        rate_cols = st.columns(3)
         with rate_cols[0]:
             center_rate = st.number_input(
                 "تسعيرة المركز (د.ع)", min_value=0, step=250,
@@ -3691,10 +3708,17 @@ def render_accounting_page():
                 "تسعيرة القضاء (د.ع)", min_value=0, step=250,
                 key="accounting_district_rate",
             )
+        with rate_cols[2]:
+            special_rate = st.number_input(
+                "التسعيرة الخاصة (د.ع)", min_value=0, step=250,
+                key="accounting_special_rate",
+                help="تطبّق على المندوبين الذين تم اختيار «خاص» لهم في تبويب تقسيم المندوبين.",
+            )
         def _reset_accounting_rates() -> None:
             st.session_state.accounting_rates = dict(DEFAULT_ACCOUNTING_RATES)
             st.session_state.accounting_center_rate = DEFAULT_ACCOUNTING_RATES["مركز"]
             st.session_state.accounting_district_rate = DEFAULT_ACCOUNTING_RATES["قضاء"]
+            st.session_state.accounting_special_rate = DEFAULT_ACCOUNTING_RATES["خاص"]
             st.session_state.accounting_rates_reset_notice = True
 
         btn_col1, btn_col2 = st.columns(2)
@@ -3703,12 +3727,13 @@ def render_accounting_page():
                 st.session_state.accounting_rates = {
                     "مركز": int(center_rate),
                     "قضاء": int(district_rate),
+                    "خاص": int(special_rate),
                 }
                 st.success("تم حفظ التسعيرات.")
                 st.rerun()
         with btn_col2:
             st.button(
-                "🔄 استعادة الافتراضي (1000 / 1250)",
+                "🔄 استعادة الافتراضي (1000 / 1250 / 0)",
                 key="reset_accounting_rates",
                 type="secondary",
                 use_container_width=True,
@@ -4002,7 +4027,7 @@ def render_accounting_page():
             total_cards = int(profit_summary["عدد الطلبات"].sum())
             driver_wages = int(profit_summary["المبلغ"].sum())
 
-            card_fee_col, transport_col = st.columns(2)
+            card_fee_col, mail_transport_col, return_transport_col, special_expenses_col = st.columns(4)
             with card_fee_col:
                 card_fee = st.number_input(
                     "أجرة البطاقة الواحدة (د.ع)",
@@ -4016,19 +4041,50 @@ def render_accounting_page():
                 st.caption(
                     f"عدد البطايق: {total_cards:,} بطاقة | المبلغ الكلي للإيرادات: {gross_revenue:,} د.ع"
                 )
-            with transport_col:
-                vehicle_transport = st.number_input(
-                    "أجور نقل السيارة (د.ع)",
+            # Preserve a value already entered in the previous single transport field.
+            if (
+                "profit_vehicle_transport_mail" not in st.session_state
+                and "profit_vehicle_transport" in st.session_state
+            ):
+                st.session_state.profit_vehicle_transport_mail = int(
+                    st.session_state.profit_vehicle_transport
+                )
+            with mail_transport_col:
+                mail_transport = st.number_input(
+                    "أجور نقل السيارة — البريد (د.ع)",
                     min_value=0,
                     value=0,
                     step=1000,
-                    key="profit_vehicle_transport",
+                    key="profit_vehicle_transport_mail",
                 )
+            with return_transport_col:
+                return_transport = st.number_input(
+                    "أجور نقل السيارة — الراجع (د.ع)",
+                    min_value=0,
+                    value=0,
+                    step=1000,
+                    key="profit_vehicle_transport_return",
+                )
+            with special_expenses_col:
+                special_expenses = st.number_input(
+                    "مصروفات خاصة (د.ع)",
+                    min_value=0,
+                    value=0,
+                    step=1000,
+                    key="profit_special_expenses",
+                    help="أي مصروفات إضافية لا تدخل ضمن أجور المندوبين أو نقل السيارة أو الغرامات.",
+                )
+            vehicle_transport = int(mail_transport) + int(return_transport)
             fines = sum(
                 int(entry["amount"])
                 for entry in st.session_state.accounting_fines
             )
-            total_deductions = driver_wages + int(vehicle_transport) + int(fines)
+            total_deductions = (
+                driver_wages
+                + int(vehicle_transport)
+                + int(fines)
+                + int(special_expenses)
+            )
             net_profit = int(gross_revenue) - total_deductions
             profit_margin = (
                 net_profit / int(gross_revenue) * 100
@@ -4045,7 +4101,7 @@ def render_accounting_page():
                 unsafe_allow_html=True,
             )
 
-            metric_cols = st.columns(5)
+            metric_cols = st.columns(7)
             metric_cols[0].metric(
                 "الإيرادات الكلية",
                 f"{int(gross_revenue):,} د.ع",
@@ -4053,9 +4109,11 @@ def render_accounting_page():
                 delta_color="off",
             )
             metric_cols[1].metric("أجور المندوبين", f"{driver_wages:,} د.ع")
-            metric_cols[2].metric("أجور نقل السيارة", f"{int(vehicle_transport):,} د.ع")
-            metric_cols[3].metric("الغرامات", f"{int(fines):,} د.ع")
-            metric_cols[4].metric("هامش الربح", f"{profit_margin:.1f}%")
+            metric_cols[2].metric("نقل البريد", f"{int(mail_transport):,} د.ع")
+            metric_cols[3].metric("نقل الراجع", f"{int(return_transport):,} د.ع")
+            metric_cols[4].metric("مصروفات خاصة", f"{int(special_expenses):,} د.ع")
+            metric_cols[5].metric("الغرامات", f"{int(fines):,} د.ع")
+            metric_cols[6].metric("هامش الربح", f"{profit_margin:.1f}%")
 
             st.caption(
                 f"احتُسبت أجور {len(profit_summary):,} مندوبًا ({total_cards:,} بطاقة) حسب الأقسام والتسعيرات الحالية."
@@ -4064,7 +4122,9 @@ def render_accounting_page():
                 [
                     {"البيان": f"المبلغ الكلي للإيرادات ({total_cards:,} بطاقة × {int(card_fee):,} د.ع)", "القيمة (د.ع)": int(gross_revenue)},
                     {"البيان": "أجور المندوبين", "القيمة (د.ع)": -driver_wages},
-                    {"البيان": "أجور نقل السيارة", "القيمة (د.ع)": -int(vehicle_transport)},
+                    {"البيان": "أجور نقل السيارة — البريد", "القيمة (د.ع)": -int(mail_transport)},
+                    {"البيان": "أجور نقل السيارة — الراجع", "القيمة (د.ع)": -int(return_transport)},
+                    {"البيان": "مصروفات خاصة", "القيمة (د.ع)": -int(special_expenses)},
                     {"البيان": "الغرامات", "القيمة (د.ع)": -int(fines)},
                     {"البيان": "صافي الأرباح", "القيمة (د.ع)": net_profit},
                 ]
@@ -4094,11 +4154,13 @@ def render_accounting_page():
                 profit_pdf = profit_report_pdf_bytes(
                     profit_summary,
                     gross_revenue,
-                    vehicle_transport,
+                    mail_transport,
                     fines,
                     profit_report_date,
                     profit_company_name,
                     card_fee=int(card_fee),
+                    vehicle_transport_return=return_transport,
+                    special_expenses=special_expenses,
                 )
                 st.download_button(
                     "📄 تنزيل تقرير الأرباح التفصيلي PDF (A4)",
